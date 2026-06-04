@@ -1,7 +1,7 @@
 {
   "name": "safe-router",
   "description": "⚡️ Type-safe routing for file-based routing frameworks",
-  "version": "0.4.14",
+  "version": "0.5.0",
   "main": "./dist/service/index.js",
   "exports": {
     ".": "./dist/service/index.js",
