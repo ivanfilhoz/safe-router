@@ -31,4 +31,35 @@ describe('compileParams', () => {
 }`,
 		)
 	})
+
+	test('should skip non-routable intermediate nodes and type optional catch-all params', () => {
+		const tree: Tree = {
+			blog: {
+				__type: 'static',
+				__route: false,
+				slug: {
+					__type: 'dynamic',
+					__route: true,
+				},
+			},
+			docs: {
+				__type: 'static',
+				__route: true,
+				slug: {
+					__type: 'optionalCatchAll',
+					__route: true,
+				},
+			},
+		}
+
+		const result = compileParams(tree)
+		expect(result).toEqual(
+			`{
+  '.': never
+  'blog.slug': { slug: string }
+  'docs': never
+  'docs.slug': { slug?: string[] }
+}`,
+		)
+	})
 })

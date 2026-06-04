@@ -1,6 +1,5 @@
-import { RouteParams, routes } from '@/routes.generated'
+import { type CreateSearchParams, type RouteParams, routes } from '@/routes.generated'
 import { useRouter } from 'next/router'
-import type { CreateSearchParams } from 'safe-router/helpers'
 
 export type Props = {
   params: RouteParams['products.id.details']

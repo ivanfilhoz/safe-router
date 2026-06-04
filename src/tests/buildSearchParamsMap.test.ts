@@ -37,4 +37,27 @@ describe('buildSearchParamsMap', () => {
 			},
 		} satisfies SearchParamsMap)
 	})
+
+	test('should support CreateSearchParams re-exported from generated routes', async () => {
+		const program = createMockProgram({
+			[routeFileName]: routeSourceCode.replace(
+				"'safe-router/helpers'",
+				"'@/routes.generated'",
+			),
+		})
+
+		const searchParamsMap = buildSearchParamsMap(program)
+		expect(searchParamsMap).toEqual({
+			[routeFileName]: {
+				tab: {
+					type: 'string',
+					optional: false,
+				},
+				page: {
+					type: 'array',
+					optional: true,
+				},
+			},
+		} satisfies SearchParamsMap)
+	})
 })

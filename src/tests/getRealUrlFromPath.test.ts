@@ -18,4 +18,14 @@ describe('getRealUrlFromPath', () => {
 		])
 		expect(result).toEqual("`/foo/${foo_hello.join('/')}`")
 	})
+
+	test('should get a nested optional catchAll node', () => {
+		const result = getRealUrlFromPath([
+			['docs', 'static'],
+			['slug', 'optionalCatchAll'],
+		])
+		expect(result).toEqual(
+			"docs_slug.length ? `/docs/${docs_slug.join('/')}` : '/docs'",
+		)
+	})
 })

@@ -10,6 +10,9 @@ export const getParamsFromPath = (path: Path) => {
 				case 'catchAll': {
 					return `${name}: string[]`
 				}
+				case 'optionalCatchAll': {
+					return `${name}?: string[]`
+				}
 				default: {
 					return null
 				}

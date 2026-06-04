@@ -23,7 +23,11 @@ export function compileRoutes(tree: Tree, path: Path = []) {
 		result += `(...${getVariableNameFromPath(path)}: string[]) => ({`
 	}
 
-	if (node.__type) {
+	if (node.__type === 'optionalCatchAll') {
+		result += `(...${getVariableNameFromPath(path)}: string[]) => ({`
+	}
+
+	if (node.__type && node.__route !== false) {
 		const buildRouteParams = getBuildRouteParamsFromNodeSearchParams(
 			node.__searchParams ?? {},
 		)
@@ -41,16 +45,24 @@ export function compileRoutes(tree: Tree, path: Path = []) {
 			...path,
 			[key, children[key].__type],
 		])
-		result += indent(`\n${key}: ${childTree},`)
+		result += indent(`\n${getPropertyKey(key)}: ${childTree},`)
 	}
 
 	if (!node.__type || node.__type === 'static') {
 		result += '\n}'
 	}
 
-	if (node.__type === 'dynamic' || node.__type === 'catchAll') {
+	if (
+		node.__type === 'dynamic' ||
+		node.__type === 'catchAll' ||
+		node.__type === 'optionalCatchAll'
+	) {
 		result += '\n})'
 	}
 
 	return result
+}
+
+function getPropertyKey(key: string) {
+	return /^[A-Za-z_$][\w$]*$/.test(key) ? key : JSON.stringify(key)
 }

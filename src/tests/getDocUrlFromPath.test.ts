@@ -26,4 +26,12 @@ describe('getDocUrlFromPath', () => {
 		])
 		expect(result).toEqual('/hello/{world[0]}/{world[1]}/...')
 	})
+
+	test('should get a nested optional catchAll node', () => {
+		const result = getDocUrlFromPath([
+			['hello', 'static'],
+			['world', 'optionalCatchAll'],
+		])
+		expect(result).toEqual('/hello/{world[0]}/{world[1]}/...')
+	})
 })

@@ -1,4 +1,4 @@
-type NodeType = 'static' | 'dynamic' | 'catchAll'
+type NodeType = 'static' | 'dynamic' | 'catchAll' | 'optionalCatchAll'
 type NodeSearchParams = {
 	[key: string]: {
 		type: 'string' | 'array'
@@ -12,9 +12,12 @@ type SearchParamsMap = {
 
 type Tree = {
 	__type?: NodeType
+	__route?: boolean
 	__searchParams?: NodeSearchParams
 	[key: string]: key extends '__type'
 		? NodeType
+		: key extends '__route'
+			? boolean
 		: key extends '__searchParams'
 			? NodeSearchParams
 			: Tree

@@ -1,6 +1,6 @@
 {
   "name": "safe-router",
-  "description": "⚡️ Type-safe routing for Next.js",
+  "description": "⚡️ Type-safe routing for file-based routing frameworks",
   "version": "0.4.14",
   "main": "./dist/service/index.js",
   "exports": {
@@ -16,6 +16,7 @@
     "build": "tsc",
     "watch": "tsc --watch",
     "test": "jest",
+    "test:e2e": "jest src/tests/e2e.test.ts --runInBand --no-watchman",
     "test:watch": "jest --watch",
     "coverage": "jest --coverage"
   },
@@ -31,7 +32,6 @@
     "typescript": "^5.5.3"
   },
   "peerDependencies": {
-    "next": ">=12.0.0",
     "typescript": ">=5.0.0"
   },
   "keywords": [
@@ -39,7 +39,9 @@
     "router",
     "next",
     "nextjs",
+    "astro",
     "remix",
+    "react-router",
     "validation",
     "type",
     "front-end",

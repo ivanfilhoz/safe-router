@@ -6,10 +6,10 @@ import ts from 'typescript'
 const RETRY_DELAY = 1000
 const MAX_RETRY_COUNT = 10
 
-
 export function generate(
 	info: ts.server.PluginCreateInfo,
-	appDir: string,
+	routerName: string,
+	routesDir: string,
 	routesFilePath: string,
 	retryCount = 0,
 ) {
@@ -30,21 +30,24 @@ export function generate(
 	}
 
 	const isReady = program.getSourceFiles().some((sourceFile) => {
-		const normalizedAppDir = path.normalize(appDir)
-		return sourceFile.fileName.startsWith(normalizedAppDir)
+		const normalizedRoutesDir = path.normalize(routesDir)
+		return sourceFile.fileName.startsWith(normalizedRoutesDir)
 	})
 
 	if (!isReady && retryCount < MAX_RETRY_COUNT) {
-		logger.info(`safe-router: not ready yet, retrying in ${RETRY_DELAY}ms (${retryCount + 1}/${MAX_RETRY_COUNT})`)
+		logger.info(
+			`safe-router: not ready yet, retrying in ${RETRY_DELAY}ms (${retryCount + 1}/${MAX_RETRY_COUNT})`,
+		)
 		setTimeout(
-			() => generate(info, appDir, routesFilePath, retryCount + 1),
+			() =>
+				generate(info, routerName, routesDir, routesFilePath, retryCount + 1),
 			RETRY_DELAY,
 		)
 		return
 	}
 
 	logger.info('safe-router: compiling routes file')
-	const routesFile = compile(program, appDir)
+	const routesFile = compile(program, routerName, routesDir)
 
 	fs.mkdirSync(path.dirname(routesFilePath), { recursive: true })
 	fs.writeFileSync(routesFilePath, routesFile, 'utf8')

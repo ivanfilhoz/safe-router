@@ -18,7 +18,7 @@
       },
       {
         "name": "safe-router",
-        "appFolder": "app"
+        "router": "nextjs-app"
       }
     ],
     "paths": {

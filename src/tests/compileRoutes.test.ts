@@ -79,4 +79,35 @@ describe('compileRoutes', () => {
 }`,
 		)
 	})
+
+	test('should compile optional catch-all routes', () => {
+		const tree: Tree = {
+			docs: {
+				__type: 'static',
+				__route: true,
+				slug: {
+					__type: 'optionalCatchAll',
+					__route: true,
+				},
+			},
+		}
+
+		const result = compileRoutes(tree)
+		expect(result).toEqual(
+			`{
+  docs: {
+    /**
+     * @returns /docs
+     */
+    get: buildRoute('/docs'),
+    slug: (...docs_slug: string[]) => ({
+      /**
+       * @returns /docs/{slug[0]}/{slug[1]}/...
+       */
+      get: buildRoute(docs_slug.length ? \`/docs/\${docs_slug.join('/')}\` : '/docs'),
+    }),
+  },
+}`,
+		)
+	})
 })

@@ -17,7 +17,7 @@ describe('compile', () => {
 		})
 
 		const program = createMockProgram({})
-		const generated = compile(program, '/app')
+		const generated = compile(program, 'nextjs-app', '/app')
 
 		mock.restore()
 

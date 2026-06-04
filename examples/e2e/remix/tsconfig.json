@@ -1,0 +1,10 @@
+{
+	"compilerOptions": {
+		"plugins": [
+			{
+				"name": "safe-router",
+				"router": "remix"
+			}
+		]
+	}
+}

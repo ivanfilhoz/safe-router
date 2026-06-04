@@ -9,11 +9,13 @@ export const buildSearchParamsMap = (program: ts.Program) => {
 		const searchParams: NodeSearchParams = {}
 
 		const visit = (node: ts.Node) => {
-			// Search for the CreateSearchParams type from 'safe-router/helpers' import
+			// Search for the CreateSearchParams type import.
 			if (
 				ts.isImportDeclaration(node) &&
 				node.moduleSpecifier.kind === ts.SyntaxKind.StringLiteral &&
-				node.moduleSpecifier.getText().slice(1, -1) === 'safe-router/helpers' &&
+				isCreateSearchParamsImport(
+					node.moduleSpecifier.getText().slice(1, -1),
+				) &&
 				node.importClause?.namedBindings?.kind === ts.SyntaxKind.NamedImports &&
 				node.importClause?.namedBindings.elements.some(
 					(element) =>
@@ -30,8 +32,10 @@ export const buildSearchParamsMap = (program: ts.Program) => {
 				ts.isIdentifier(node.typeName) &&
 				node.typeName.text === 'CreateSearchParams'
 			) {
-				// Use the checker to get the type of the CreateSearchParams type, excluding types that are not string or string[]
-				const type = checker.getTypeFromTypeNode(node)
+				// Use the type argument directly so re-exported imports do not depend on
+				// resolving the generated file back to safe-router/helpers.
+				const searchParamsTypeNode = node.typeArguments?.[0] ?? node
+				const type = checker.getTypeFromTypeNode(searchParamsTypeNode)
 				const properties = type.getProperties()
 
 				for (const property of properties) {
@@ -81,4 +85,11 @@ export const buildSearchParamsMap = (program: ts.Program) => {
 	})
 
 	return map
+}
+
+function isCreateSearchParamsImport(moduleSpecifier: string) {
+	return (
+		moduleSpecifier === 'safe-router/helpers' ||
+		/routes[/.]generated$/.test(moduleSpecifier)
+	)
 }
