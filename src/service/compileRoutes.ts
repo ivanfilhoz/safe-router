@@ -5,6 +5,7 @@ import { getNodeFromPath } from './getNodeFromPath'
 import { getRealUrlFromPath } from './getRealUrlFromPath'
 import { getVariableNameFromPath } from './getVariableNameFromPath'
 import { indent } from './indent'
+import { getPropertyKey } from './propertyKey'
 
 export function compileRoutes(tree: Tree, path: Path = []) {
 	let result = ''
@@ -61,8 +62,4 @@ export function compileRoutes(tree: Tree, path: Path = []) {
 	}
 
 	return result
-}
-
-function getPropertyKey(key: string) {
-	return /^[A-Za-z_$][\w$]*$/.test(key) ? key : JSON.stringify(key)
 }

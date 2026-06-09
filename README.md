@@ -44,6 +44,8 @@ npm install safe-router
 npm install --save-dev typescript
 ```
 
+`safe-router/helpers` is published as compiled JavaScript with TypeScript declarations, so app bundlers do not need to transpile `safe-router` just to consume the generated route helpers.
+
 In VS Code, add this to `.vscode/settings.json`:
 
 ```jsonc
@@ -69,7 +71,7 @@ Then add the TypeScript plugin to `tsconfig.json`.
 
 ## Configuration
 
-`safe-router` is configured through the TypeScript plugin entry in `tsconfig.json`.
+`safe-router` can be configured through the TypeScript plugin entry in `tsconfig.json`. The editor plugin and the CLI both read these options, so a single config can serve IDE, CI, and agent workflows.
 
 ```jsonc
 {
@@ -141,6 +143,93 @@ If both layouts exist or you want to be explicit, set `srcDir` or `routesDir`:
     ]
   }
 }
+```
+
+## CLI / CI / Agent Workflows
+
+Use the CLI when you need deterministic route generation outside an IDE or `tsserver`, such as CI, build scripts, and agentic coding workflows.
+
+```bash
+npx safe-router generate
+npx safe-router generate --config tsconfig.json
+npx safe-router generate --watch
+```
+
+For a Next.js App Router project that uses `src/app`, keep the plugin config in `tsconfig.json` and run the CLI from the project root:
+
+```jsonc
+{
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["src/*"]
+    },
+    "plugins": [
+      {
+        "name": "safe-router",
+        "router": "nextjs-app",
+        "srcDir": "src",
+        "routesDir": "src/app",
+        "outputFile": "src/routes.generated.ts"
+      }
+    ]
+  }
+}
+```
+
+Then wire generation before commands that need the generated file:
+
+```jsonc
+{
+  "scripts": {
+    "routes:generate": "safe-router generate",
+    "dev": "npm run routes:generate && next dev",
+    "build": "npm run routes:generate && next build",
+    "typecheck": "npm run routes:generate && tsc --noEmit"
+  }
+}
+```
+
+During local development you can keep the generator running:
+
+```bash
+safe-router generate --watch
+```
+
+CLI options:
+
+- `--config <path>`: Path to `tsconfig.json`. Defaults to the nearest `tsconfig.json` from the current directory.
+- `--watch`: Watch the resolved routes directory and regenerate on changes.
+- `--project-root <dir>`: Project root for resolving `routesDir` and `outputFile`. Defaults to the config directory.
+- `--router <name>`, `--src-dir <dir>`, `--routes-dir <dir>`, and `--output-file <path>`: Override the matching `tsconfig` plugin option.
+- `--format biome|prettier|false`: Run the project's local formatter after writing the file.
+
+In monorepos, run the command from each app package or pass that package's config explicitly:
+
+```bash
+safe-router generate --config apps/web/tsconfig.json
+```
+
+Programmatic generation is also available:
+
+```ts
+import { generateRoutes, watchRoutes } from 'safe-router/generate'
+
+generateRoutes({
+  tsconfigPath: 'tsconfig.json',
+})
+
+const watcher = watchRoutes({
+  tsconfigPath: 'tsconfig.json',
+})
+
+watcher.close()
+```
+
+This repository also ships a skills.sh-compatible agent skill in `skills/safe-router/`. Install it in agent harnesses that support skills.sh with:
+
+```bash
+npx skills add ivanfilhoz/safe-router
 ```
 
 ## Router Examples
@@ -280,6 +369,20 @@ routes.products.id('123').details.get({
 ```
 
 Additional search params are still accepted so you can pass through values that are not part of the route file's declared search param type.
+
+You may also import `CreateSearchParams` from a local wrapper, as long as the wrapper re-exports or aliases the generated/helper type:
+
+```ts
+// src/routes.ts
+export { routes } from './routes.generated'
+export type { CreateSearchParams, RouteParams } from './routes.generated'
+```
+
+```tsx
+import type { CreateSearchParams } from '@/routes'
+```
+
+The generator follows resolvable imports, re-exports, and simple type aliases. A structurally similar custom type that is not connected to `CreateSearchParams` is intentionally ignored.
 
 ## License
 

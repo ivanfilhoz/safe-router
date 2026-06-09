@@ -1,14 +1,14 @@
-import { compile } from './compile'
-import * as fs from 'node:fs'
 import * as path from 'node:path'
 import ts from 'typescript'
+import { generateRoutesFromProgram } from './generateRoutesFromProgram'
+import type { RouterName } from './routerRegistry'
 
 const RETRY_DELAY = 1000
 const MAX_RETRY_COUNT = 10
 
 export function generate(
 	info: ts.server.PluginCreateInfo,
-	routerName: string,
+	routerName: RouterName,
 	routesDir: string,
 	routesFilePath: string,
 	retryCount = 0,
@@ -47,10 +47,12 @@ export function generate(
 	}
 
 	logger.info('safe-router: compiling routes file')
-	const routesFile = compile(program, routerName, routesDir)
-
-	fs.mkdirSync(path.dirname(routesFilePath), { recursive: true })
-	fs.writeFileSync(routesFilePath, routesFile, 'utf8')
+	generateRoutesFromProgram({
+		outputFilePath: routesFilePath,
+		program,
+		router: routerName,
+		routesDirPath: routesDir,
+	})
 
 	logger.info(`safe-router: generated routes file at ${routesFilePath}`)
 }

@@ -1,3 +1,5 @@
+import { getPropertyKey } from './propertyKey'
+
 export const getParamsFromPath = (path: Path) => {
 	const dedupedParams = Object.fromEntries(path)
 
@@ -5,13 +7,13 @@ export const getParamsFromPath = (path: Path) => {
 		.map(([name, type]) => {
 			switch (type) {
 				case 'dynamic': {
-					return `${name}: string`
+					return `${getPropertyKey(name)}: string`
 				}
 				case 'catchAll': {
-					return `${name}: string[]`
+					return `${getPropertyKey(name)}: string[]`
 				}
 				case 'optionalCatchAll': {
-					return `${name}?: string[]`
+					return `${getPropertyKey(name)}?: string[]`
 				}
 				default: {
 					return null

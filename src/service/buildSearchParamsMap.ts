@@ -1,36 +1,194 @@
+import * as path from 'node:path'
 import ts from 'typescript'
 
 export const buildSearchParamsMap = (program: ts.Program) => {
 	const checker = program.getTypeChecker()
 	const map: SearchParamsMap = {}
+	const sourceFileByPath = createSourceFileMap(program.getSourceFiles())
+	const moduleHost = createModuleResolutionHost(sourceFileByPath)
 
-	program.getSourceFiles().forEach((sourceFile) => {
-		let isHelperImported = false
-		const searchParams: NodeSearchParams = {}
+	const resolveSourceFile = (fromFileName: string, moduleSpecifier: string) => {
+		const relativeSourceFile = resolveRelativeSourceFile(
+			sourceFileByPath,
+			fromFileName,
+			moduleSpecifier,
+		)
 
-		const visit = (node: ts.Node) => {
-			// Search for the CreateSearchParams type import.
-			if (
-				ts.isImportDeclaration(node) &&
-				node.moduleSpecifier.kind === ts.SyntaxKind.StringLiteral &&
-				isCreateSearchParamsImport(
-					node.moduleSpecifier.getText().slice(1, -1),
-				) &&
-				node.importClause?.namedBindings?.kind === ts.SyntaxKind.NamedImports &&
-				node.importClause?.namedBindings.elements.some(
-					(element) =>
-						element.name.escapedText.toString() === 'CreateSearchParams',
+		if (relativeSourceFile) return relativeSourceFile
+
+		const resolved = ts.resolveModuleName(
+			moduleSpecifier,
+			fromFileName,
+			program.getCompilerOptions(),
+			moduleHost,
+		).resolvedModule?.resolvedFileName
+
+		if (!resolved) return null
+
+		if (path.isAbsolute(resolved)) {
+			return sourceFileByPath.get(normalizePath(resolved)) ?? null
+		}
+
+		return (
+			sourceFileByPath.get(normalizePath(resolved)) ??
+			sourceFileByPath.get(normalizePath(getBaseName(resolved))) ??
+			null
+		)
+	}
+
+	const sourceExportsCreateSearchParams = (
+		sourceFile: ts.SourceFile,
+		exportName: string,
+		seen = new Set<string>(),
+	): boolean => {
+		const normalizedFileName = normalizePath(sourceFile.fileName)
+
+		if (seen.has(`${normalizedFileName}:${exportName}`)) return false
+
+		seen.add(`${normalizedFileName}:${exportName}`)
+
+		const localNames = getLocalCreateSearchParamsNames(sourceFile, seen)
+
+		for (const statement of sourceFile.statements) {
+			if (ts.isExportDeclaration(statement)) {
+				const moduleSpecifier = getModuleSpecifierText(
+					statement.moduleSpecifier,
 				)
-			) {
-				isHelperImported = true
+
+				if (moduleSpecifier && !statement.exportClause) {
+					if (
+						isCreateSearchParamsModule(moduleSpecifier) &&
+						exportName === 'CreateSearchParams'
+					) {
+						return true
+					}
+
+					const target = resolveSourceFile(sourceFile.fileName, moduleSpecifier)
+					if (
+						target &&
+						sourceExportsCreateSearchParams(target, exportName, seen)
+					) {
+						return true
+					}
+				}
+
+				if (
+					statement.exportClause &&
+					ts.isNamedExports(statement.exportClause)
+				) {
+					for (const element of statement.exportClause.elements) {
+						const importedName = (element.propertyName ?? element.name).text
+						const exportedName = element.name.text
+
+						if (exportedName !== exportName) continue
+
+						if (!moduleSpecifier) {
+							if (localNames.has(importedName)) {
+								return true
+							}
+							continue
+						}
+
+						if (isCreateSearchParamsModule(moduleSpecifier)) {
+							if (importedName === 'CreateSearchParams') {
+								return true
+							}
+							continue
+						}
+
+						const target = resolveSourceFile(
+							sourceFile.fileName,
+							moduleSpecifier,
+						)
+						if (
+							target &&
+							sourceExportsCreateSearchParams(target, importedName, seen)
+						) {
+							return true
+						}
+					}
+				}
 			}
 
+			if (
+				ts.isTypeAliasDeclaration(statement) &&
+				hasExportModifier(statement) &&
+				statement.name.text === exportName &&
+				isCreateSearchParamsTypeAlias(statement, localNames)
+			) {
+				return true
+			}
+		}
+
+		return false
+	}
+
+	const getLocalCreateSearchParamsNames = (
+		sourceFile: ts.SourceFile,
+		seen = new Set<string>(),
+	) => {
+		const localNames = new Set<string>()
+		let changed = true
+
+		for (const statement of sourceFile.statements) {
+			if (!ts.isImportDeclaration(statement)) continue
+
+			const moduleSpecifier = getModuleSpecifierText(statement.moduleSpecifier)
+			if (!moduleSpecifier) continue
+
+			const namedBindings = statement.importClause?.namedBindings
+			if (!namedBindings || !ts.isNamedImports(namedBindings)) continue
+
+			for (const element of namedBindings.elements) {
+				const importedName = (element.propertyName ?? element.name).text
+				const localName = element.name.text
+
+				if (isCreateSearchParamsModule(moduleSpecifier)) {
+					if (importedName === 'CreateSearchParams') {
+						localNames.add(localName)
+					}
+					continue
+				}
+
+				const target = resolveSourceFile(sourceFile.fileName, moduleSpecifier)
+				if (
+					target &&
+					sourceExportsCreateSearchParams(target, importedName, seen)
+				) {
+					localNames.add(localName)
+				}
+			}
+		}
+
+		while (changed) {
+			changed = false
+
+			for (const statement of sourceFile.statements) {
+				if (
+					ts.isTypeAliasDeclaration(statement) &&
+					isCreateSearchParamsTypeAlias(statement, localNames) &&
+					!localNames.has(statement.name.text)
+				) {
+					localNames.add(statement.name.text)
+					changed = true
+				}
+			}
+		}
+
+		return localNames
+	}
+
+	program.getSourceFiles().forEach((sourceFile) => {
+		const searchParams: NodeSearchParams = {}
+		const createSearchParamsTypeNames =
+			getLocalCreateSearchParamsNames(sourceFile)
+
+		const visit = (node: ts.Node) => {
 			// Search for instances of the CreateSearchParams types and add them to the map
 			if (
-				isHelperImported &&
 				ts.isTypeReferenceNode(node) &&
 				ts.isIdentifier(node.typeName) &&
-				node.typeName.text === 'CreateSearchParams'
+				createSearchParamsTypeNames.has(node.typeName.text)
 			) {
 				// Use the type argument directly so re-exported imports do not depend on
 				// resolving the generated file back to safe-router/helpers.
@@ -75,7 +233,9 @@ export const buildSearchParamsMap = (program: ts.Program) => {
 					}
 				}
 
-				map[sourceFile.fileName] = searchParams
+				if (Object.keys(searchParams).length > 0) {
+					map[sourceFile.fileName] = searchParams
+				}
 			}
 
 			ts.forEachChild(node, visit)
@@ -87,9 +247,108 @@ export const buildSearchParamsMap = (program: ts.Program) => {
 	return map
 }
 
-function isCreateSearchParamsImport(moduleSpecifier: string) {
+function isCreateSearchParamsModule(moduleSpecifier: string) {
 	return (
 		moduleSpecifier === 'safe-router/helpers' ||
 		/routes[/.]generated$/.test(moduleSpecifier)
 	)
+}
+
+function getModuleSpecifierText(moduleSpecifier: ts.Expression | undefined) {
+	if (!moduleSpecifier || !ts.isStringLiteral(moduleSpecifier)) return null
+	return moduleSpecifier.text
+}
+
+function isCreateSearchParamsTypeAlias(
+	node: ts.TypeAliasDeclaration,
+	localNames: Set<string>,
+) {
+	return (
+		ts.isTypeReferenceNode(node.type) &&
+		ts.isIdentifier(node.type.typeName) &&
+		localNames.has(node.type.typeName.text)
+	)
+}
+
+function hasExportModifier(node: ts.Node) {
+	if (!ts.canHaveModifiers(node)) return false
+
+	return ts
+		.getModifiers(node)
+		?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword)
+}
+
+function createModuleResolutionHost(
+	sourceFileByPath: Map<string, ts.SourceFile>,
+): ts.ModuleResolutionHost {
+	return {
+		directoryExists: ts.sys.directoryExists,
+		fileExists: (fileName) =>
+			sourceFileByPath.has(normalizePath(fileName)) ||
+			ts.sys.fileExists(fileName),
+		getCurrentDirectory: ts.sys.getCurrentDirectory,
+		getDirectories: ts.sys.getDirectories,
+		readFile: (fileName) =>
+			sourceFileByPath.get(normalizePath(fileName))?.text ??
+			ts.sys.readFile(fileName),
+		realpath: ts.sys.realpath,
+		useCaseSensitiveFileNames: () => ts.sys.useCaseSensitiveFileNames,
+	}
+}
+
+function createSourceFileMap(sourceFiles: readonly ts.SourceFile[]) {
+	const sourceFileByPath = new Map<string, ts.SourceFile>()
+
+	for (const sourceFile of sourceFiles) {
+		sourceFileByPath.set(normalizePath(sourceFile.fileName), sourceFile)
+
+		const baseName = normalizePath(getBaseName(sourceFile.fileName))
+		if (!sourceFileByPath.has(baseName)) {
+			sourceFileByPath.set(baseName, sourceFile)
+		}
+	}
+
+	return sourceFileByPath
+}
+
+function resolveRelativeSourceFile(
+	sourceFileByPath: Map<string, ts.SourceFile>,
+	fromFileName: string,
+	moduleSpecifier: string,
+) {
+	if (!moduleSpecifier.startsWith('.')) return null
+
+	const basePath = path.join(path.dirname(fromFileName), moduleSpecifier)
+	const candidates = [
+		basePath,
+		`${basePath}.ts`,
+		`${basePath}.tsx`,
+		`${basePath}.js`,
+		`${basePath}.jsx`,
+		`${basePath}.d.ts`,
+		path.join(basePath, 'index.ts'),
+		path.join(basePath, 'index.tsx'),
+		path.join(basePath, 'index.js'),
+		path.join(basePath, 'index.jsx'),
+	]
+
+	for (const candidate of candidates) {
+		const sourceFile = path.isAbsolute(candidate)
+			? sourceFileByPath.get(normalizePath(candidate))
+			: (sourceFileByPath.get(normalizePath(candidate)) ??
+				sourceFileByPath.get(normalizePath(getBaseName(candidate))))
+
+		if (sourceFile) return sourceFile
+	}
+
+	return null
+}
+
+function normalizePath(fileName: string) {
+	return ts.sys.useCaseSensitiveFileNames ? fileName : fileName.toLowerCase()
+}
+
+function getBaseName(fileName: string) {
+	const normalized = fileName.replace(/\\/g, '/')
+	return normalized.slice(normalized.lastIndexOf('/') + 1)
 }

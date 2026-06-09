@@ -1,62 +1,83 @@
 {
-  "name": "safe-router",
-  "description": "⚡️ Type-safe routing for file-based routing frameworks",
-  "version": "0.5.0",
-  "main": "./dist/service/index.js",
-  "exports": {
-    ".": "./dist/service/index.js",
-    "./helpers": "./src/helpers/index.ts"
-  },
-  "files": [
-    "dist/service",
-    "src/helpers"
-  ],
-  "scripts": {
-    "lint": "biome lint",
-    "build": "tsc",
-    "watch": "tsc --watch",
-    "test": "jest",
-    "test:e2e": "jest src/tests/e2e.test.ts --runInBand --no-watchman",
-    "test:watch": "jest --watch",
-    "coverage": "jest --coverage"
-  },
-  "devDependencies": {
-    "@biomejs/biome": "1.9.2",
-    "@types/jest": "^29.5.13",
-    "@types/mock-fs": "^4.13.4",
-    "@types/node": "^22.7.2",
-    "jest": "^29.7.0",
-    "mock-fs": "^5.2.0",
-    "ts-jest": "^29.2.5",
-    "ts-node": "^10.9.2",
-    "typescript": "^5.5.3"
-  },
-  "peerDependencies": {
-    "typescript": ">=5.0.0"
-  },
-  "keywords": [
-    "safe",
-    "router",
-    "next",
-    "nextjs",
-    "astro",
-    "remix",
-    "react-router",
-    "validation",
-    "type",
-    "front-end",
-    "back-end",
-    "app",
-    "pages"
-  ],
-  "author": "Ivan Filho",
-  "license": "MIT",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/ivanfilhoz/safe-router.git"
-  },
-  "bugs": {
-    "url": "https://github.com/ivanfilhoz/safe-router/issues"
-  },
-  "homepage": "https://github.com/ivanfilhoz/safe-router#readme"
+	"name": "safe-router",
+	"description": "⚡️ Type-safe routing for file-based routing frameworks",
+	"version": "0.5.0",
+	"main": "./dist/service/index.js",
+	"types": "./dist/service/index.d.ts",
+	"bin": {
+		"safe-router": "./dist/cli.js"
+	},
+	"exports": {
+		".": {
+			"types": "./dist/service/index.d.ts",
+			"require": "./dist/service/index.js",
+			"default": "./dist/service/index.js"
+		},
+		"./generate": {
+			"types": "./dist/generate.d.ts",
+			"require": "./dist/generate.js",
+			"default": "./dist/generate.js"
+		},
+		"./helpers": {
+			"types": "./dist/helpers/index.d.ts",
+			"require": "./dist/helpers/index.js",
+			"default": "./dist/helpers/index.js"
+		}
+	},
+	"files": [
+		"dist/cli.d.ts",
+		"dist/cli.js",
+		"dist/generate.d.ts",
+		"dist/generate.js",
+		"dist/helpers",
+		"dist/service"
+	],
+	"scripts": {
+		"lint": "biome lint",
+		"build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsc",
+		"watch": "tsc --watch",
+		"test": "jest",
+		"test:e2e": "jest src/tests/e2e.test.ts --runInBand --no-watchman",
+		"test:watch": "jest --watch",
+		"coverage": "jest --coverage"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "1.9.2",
+		"@types/jest": "^29.5.13",
+		"@types/mock-fs": "^4.13.4",
+		"@types/node": "^22.7.2",
+		"jest": "^29.7.0",
+		"mock-fs": "^5.2.0",
+		"ts-jest": "^29.2.5",
+		"ts-node": "^10.9.2",
+		"typescript": "^5.5.3"
+	},
+	"peerDependencies": {
+		"typescript": ">=5.0.0"
+	},
+	"keywords": [
+		"safe",
+		"router",
+		"next",
+		"nextjs",
+		"astro",
+		"remix",
+		"react-router",
+		"validation",
+		"type",
+		"front-end",
+		"back-end",
+		"app",
+		"pages"
+	],
+	"author": "Ivan Filho",
+	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/ivanfilhoz/safe-router.git"
+	},
+	"bugs": {
+		"url": "https://github.com/ivanfilhoz/safe-router/issues"
+	},
+	"homepage": "https://github.com/ivanfilhoz/safe-router#readme"
 }

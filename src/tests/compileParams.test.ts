@@ -1,5 +1,5 @@
-import { compileParams } from '../service/compileParams'
 import { exampleTree } from '../mocks/tree'
+import { compileParams } from '../service/compileParams'
 
 describe('compileParams', () => {
 	test('should compile a static root tree', () => {
@@ -59,6 +59,28 @@ describe('compileParams', () => {
   'blog.slug': { slug: string }
   'docs': never
   'docs.slug': { slug?: string[] }
+}`,
+		)
+	})
+
+	test('should quote route param names that are not valid TypeScript identifiers', () => {
+		const tree: Tree = {
+			auth: {
+				__type: 'static',
+				__route: true,
+				'sign-in': {
+					__type: 'optionalCatchAll',
+					__route: true,
+				},
+			},
+		}
+
+		const result = compileParams(tree)
+		expect(result).toEqual(
+			`{
+  '.': never
+  'auth': never
+  'auth.sign-in': { "sign-in"?: string[] }
 }`,
 		)
 	})

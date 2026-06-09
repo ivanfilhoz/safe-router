@@ -1,69 +1,48 @@
+import * as fs from 'node:fs'
 import * as path from 'node:path'
 import type ts from 'typescript'
 import { generate } from './generate'
+import { resolveGenerationConfig } from './generationConfig'
 import { throttle } from './throttle'
-import * as fs from 'node:fs'
 
 function init() {
 	function create(info: ts.server.PluginCreateInfo) {
 		const logger = info.project.projectService.logger
 		const rootDir = path.resolve(info.project.getCurrentDirectory())
-		const routerName = info.config.router || 'nextjs-app'
-		const routerPath = path.join(__dirname, 'routers', `${routerName}.js`)
 
 		if (!fs.existsSync(rootDir)) {
 			logger.info(`safe-router: rootDir does not exist: ${rootDir}`)
 			return info.languageService
 		}
 
-		if (!fs.existsSync(routerPath)) {
-			logger.info(`safe-router: router does not exist: ${routerPath}`)
-			const availableRouters = fs
-				.readdirSync(path.join(__dirname, 'routers'))
-				.filter((file) => file.endsWith('.js'))
-				.map((file) => file.replace('.js', ''))
-			logger.info(
-				`safe-router: available routers: ${availableRouters.join(', ')}`,
-			)
-			logger.info(
-				`safe-router: please check your tsconfig.json for the "router" option`,
-			)
+		let config: ReturnType<typeof resolveGenerationConfig>
+		try {
+			config = resolveGenerationConfig({
+				outputFile: info.config.outputFile,
+				projectRoot: rootDir,
+				router: info.config.router,
+				routesDir: info.config.routesDir,
+				srcDir: info.config.srcDir,
+			})
+		} catch (err) {
+			logger.info(`safe-router: ${err}`)
 			return info.languageService
 		}
 
-		const router = require(routerPath)
-		const routesPath: string[] = router.routesPath
-
-		const routeCandidates = getRouteCandidates(
-			routesPath,
-			info.config.routesDir,
-			info.config.srcDir,
-		)
-
-		const routesDir = routeCandidates.find((dir: string) =>
-			fs.existsSync(path.join(rootDir, dir)),
-		)
-
-		if (!routesDir) {
-			logger.info(
-				`safe-router: no routes directory found in ${routeCandidates.join(', ')}`,
-			)
-			return info.languageService
-		}
-
-		const routesDirPath = path.join(rootDir, routesDir)
-		const outputFile = info.config.outputFile || getDefaultOutputFile(routesDir)
-		const routesFilePath = path.join(rootDir, outputFile)
-
-		logger.info(`safe-router: watching directory: ${routesDir}`)
-		logger.info(`safe-router: using router: ${routerName}`)
+		logger.info(`safe-router: watching directory: ${config.routesDir}`)
+		logger.info(`safe-router: using router: ${config.router}`)
 		logger.info(
-			`safe-router: routes file will be generated at ${routesFilePath}`,
+			`safe-router: routes file will be generated at ${config.outputFilePath}`,
 		)
 
 		const throttledGenerate = throttle(() => {
 			try {
-				generate(info, routerName, routesDirPath, routesFilePath)
+				generate(
+					info,
+					config.router,
+					config.routesDirPath,
+					config.outputFilePath,
+				)
 			} catch (err) {
 				logger.info(`safe-router: failed to generate routes file: ${err}`)
 			}
@@ -74,7 +53,7 @@ function init() {
 
 		// Use TypeScript's built-in directory watcher
 		const directoryWatcher = info.serverHost.watchDirectory(
-			routesDirPath,
+			config.routesDirPath,
 			(filePath) => {
 				logger.info(`safe-router: detected change in ${filePath}`)
 				throttledGenerate()
@@ -100,40 +79,6 @@ function init() {
 	}
 
 	return { create }
-}
-
-function getRouteCandidates(
-	routesPath: string[],
-	routesDir?: string,
-	srcDir?: string,
-) {
-	if (routesDir) return [routesDir]
-
-	if (srcDir) {
-		return unique(
-			routesPath.map((routePath) =>
-				path.join(srcDir, routePath.replace(/^src\//, '')),
-			),
-		)
-	}
-
-	return routesPath
-}
-
-function getDefaultOutputFile(routesDir: string) {
-	if (routesDir.startsWith('src/')) {
-		return 'src/routes.generated.ts'
-	}
-
-	if (routesDir === 'app/routes' || routesDir.startsWith('app/routes/')) {
-		return 'app/routes.generated.ts'
-	}
-
-	return 'routes.generated.ts'
-}
-
-function unique(values: string[]) {
-	return [...new Set(values)]
 }
 
 export = init

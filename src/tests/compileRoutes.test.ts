@@ -1,5 +1,5 @@
-import { compileRoutes } from '../service/compileRoutes'
 import { exampleTree } from '../mocks/tree'
+import { compileRoutes } from '../service/compileRoutes'
 
 describe('compileRoutes', () => {
 	test('should compile a static root tree', () => {
@@ -109,5 +109,28 @@ describe('compileRoutes', () => {
   },
 }`,
 		)
+	})
+
+	test('should quote generated type properties for non-identifier names', () => {
+		const tree: Tree = {
+			auth: {
+				__type: 'static',
+				__route: true,
+				'sign-in': {
+					__type: 'optionalCatchAll',
+					__route: true,
+					__searchParams: {
+						'utm-source': {
+							type: 'string',
+							optional: true,
+						},
+					},
+				},
+			},
+		}
+
+		const result = compileRoutes(tree)
+		expect(result).toContain('"sign-in": (...auth_sign_in: string[]) => ({')
+		expect(result).toContain('get: buildRoute<{ "utm-source"?: string }>(')
 	})
 })
