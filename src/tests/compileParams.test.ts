@@ -2,6 +2,17 @@ import { exampleTree } from '../mocks/tree'
 import { compileParams } from '../service/compileParams'
 
 describe('compileParams', () => {
+	test('serializes route keys containing apostrophes', () => {
+		const result = compileParams({
+			"O'Brien": {
+				__type: 'static',
+				id: { __type: 'dynamic' },
+			},
+		})
+		expect(result).toContain(`"O'Brien": never`)
+		expect(result).toContain(`"O'Brien.id": { id: string }`)
+	})
+
 	test('should compile a static root tree', () => {
 		const tree: Tree = {
 			__type: 'static',
@@ -20,14 +31,14 @@ describe('compileParams', () => {
 		expect(result).toEqual(
 			`{
   '.': never
-  'about': never
-  'products': never
-  'products.summary': never
-  'products.id': { id: string }
-  'products.id.details': { id: string }
-  'hello.params': { params: string[] }
-  'api': never
-  'api.apiRoute': { apiRoute: string[] }
+  "about": never
+  "products": never
+  "products.summary": never
+  "products.id": { id: string }
+  "products.id.details": { id: string }
+  "hello.params": { params: string[] }
+  "api": never
+  "api.apiRoute": { apiRoute: string[] }
 }`,
 		)
 	})
@@ -56,9 +67,9 @@ describe('compileParams', () => {
 		expect(result).toEqual(
 			`{
   '.': never
-  'blog.slug': { slug: string }
-  'docs': never
-  'docs.slug': { slug?: string[] }
+  "blog.slug": { slug: string }
+  "docs": never
+  "docs.slug": { slug?: string[] }
 }`,
 		)
 	})
@@ -79,8 +90,8 @@ describe('compileParams', () => {
 		expect(result).toEqual(
 			`{
   '.': never
-  'auth': never
-  'auth.sign-in': { "sign-in"?: string[] }
+  "auth": never
+  "auth.sign-in": { "sign-in"?: string[] }
 }`,
 		)
 	})

@@ -319,6 +319,19 @@ routes.products.id('123').details.get() // -> /products/123/details
 routes.settings.get() // -> /settings
 ```
 
+Path helpers accept raw values, not pre-encoded strings. Each dynamic parameter and each item of a required or optional catch-all is encoded with `encodeURIComponent`. The `/` separators between segments are preserved. For example:
+
+```ts
+routes.products.id('summer/sale?size=large#details').get()
+// -> /products/summer%2Fsale%3Fsize%3Dlarge%23details
+routes.api.apiRoute('user guides', 'café').get()
+// -> /api/user%20guides/caf%C3%A9
+routes.products.id('already%20encoded').get()
+// -> /products/already%2520encoded
+```
+
+Pass raw query values to `get` as before; query strings continue to use `URLSearchParams` encoding.
+
 Use the generated `RouteParams` type for route params:
 
 ```tsx

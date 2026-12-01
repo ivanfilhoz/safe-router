@@ -14,7 +14,7 @@ export function compileParams(tree: Tree) {
 		if (node.__type && node.__route !== false) {
 			const fullKey = path.map(([name]) => name).join('.')
 			const params = getParamsFromPath(path)
-			res += `\n  '${fullKey}': ${params}`
+			res += `\n  ${JSON.stringify(fullKey)}: ${params}`
 		}
 
 		const children = getChildrenFromTree(node)

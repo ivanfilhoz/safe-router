@@ -13,7 +13,7 @@ describe('compileRoutes', () => {
   /**
    * @returns /
    */
-  get: buildRoute('/'),
+  get: buildRoute("/"),
 }`,
 		)
 	})
@@ -25,34 +25,34 @@ describe('compileRoutes', () => {
   /**
    * @returns /
    */
-  get: buildRoute('/'),
+  get: buildRoute("/"),
   about: {
     /**
      * @returns /about
      */
-    get: buildRoute('/about'),
+    get: buildRoute("/about"),
   },
   products: {
     /**
      * @returns /products
      */
-    get: buildRoute('/products'),
+    get: buildRoute("/products"),
     summary: {
       /**
        * @returns /products/summary
        */
-      get: buildRoute('/products/summary'),
+      get: buildRoute("/products/summary"),
     },
     id: (products_id: string) => ({
       /**
        * @returns /products/{id}
        */
-      get: buildRoute(\`/products/\${products_id}\`),
+      get: buildRoute("/" + ["products", encodeURIComponent(products_id)].join('/')),
       details: {
         /**
          * @returns /products/{id}/details
          */
-        get: buildRoute<{ tab: string, page?: string[] }>(\`/products/\${products_id}/details\`),
+        get: buildRoute<{ tab: string, page?: string[] }>("/" + ["products", encodeURIComponent(products_id), "details"].join('/')),
       },
     }),
   },
@@ -61,19 +61,19 @@ describe('compileRoutes', () => {
       /**
        * @returns /hello/{params[0]}/{params[1]}/...
        */
-      get: buildRoute(\`/hello/\${hello_params.join('/')}\`),
+      get: buildRoute("/" + ["hello", hello_params.map(encodeURIComponent).join('/')].join('/')),
     }),
   },
   api: {
     /**
      * @returns /api
      */
-    get: buildRoute('/api'),
+    get: buildRoute("/api"),
     apiRoute: (...api_apiRoute: string[]) => ({
       /**
        * @returns /api/{apiRoute[0]}/{apiRoute[1]}/...
        */
-      get: buildRoute(\`/api/\${api_apiRoute.join('/')}\`),
+      get: buildRoute("/" + ["api", api_apiRoute.map(encodeURIComponent).join('/')].join('/')),
     }),
   },
 }`,
@@ -99,12 +99,12 @@ describe('compileRoutes', () => {
     /**
      * @returns /docs
      */
-    get: buildRoute('/docs'),
+    get: buildRoute("/docs"),
     slug: (...docs_slug: string[]) => ({
       /**
        * @returns /docs/{slug[0]}/{slug[1]}/...
        */
-      get: buildRoute(docs_slug.length ? \`/docs/\${docs_slug.join('/')}\` : '/docs'),
+      get: buildRoute("/" + ["docs", ...docs_slug.map(encodeURIComponent)].join('/')),
     }),
   },
 }`,

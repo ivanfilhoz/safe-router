@@ -2,7 +2,10 @@ import { spawnSync } from 'node:child_process'
 import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
+import { runInNewContext } from 'node:vm'
+import ts from 'typescript'
 import { generateRoutes, watchRoutes } from '../generate'
+import * as helpers from '../helpers'
 
 const rootDir = path.join(__dirname, '..', '..')
 
@@ -24,13 +27,26 @@ describe('generateRoutes', () => {
 		expect(result.routesDir).toBe('src/app')
 		expect(result.outputFile).toBe('src/routes.generated.ts')
 		expect(generated).toContain('export const routes =')
-		expect(generated).toContain("'products.id': { id: string }")
-		expect(generated).toContain(`'auth.sign-in': { "sign-in"?: string[] }`)
+		expect(generated).toContain('"products.id": { id: string }')
+		expect(generated).toContain('"auth.sign-in": { "sign-in"?: string[] }')
 		expect(generated).toContain('"utm-source"?: string[]')
 	})
 
 	test('CLI generate writes routes in one shot without tsserver', () => {
 		const project = createNextAppProject()
+		for (const route of [
+			"O'Brien",
+			"O'Brien/[id]/[[...slug]]",
+			"products/[id]/editor's-notes",
+			"reader's-files/[...parts]",
+			'[[...encodeURIComponent]]',
+		]) {
+			writeFile(
+				project.root,
+				`src/app/${route}/page.tsx`,
+				'export default null',
+			)
+		}
 		const cliPath = path.join(rootDir, 'src', 'cli.ts')
 		const result = spawnSync(
 			process.execPath,
@@ -58,6 +74,78 @@ describe('generateRoutes', () => {
 			'safe-router: generated src/routes.generated.ts',
 		)
 		expect(fs.existsSync(project.outputFilePath)).toBe(true)
+
+		writeFile(
+			project.root,
+			'src/consumer.ts',
+			`import { routes, type RouteParams } from './routes.generated'
+const params: RouteParams["O'Brien.id.slug"] = { id: 'a/b' }
+routes["O'Brien"].id(params.id).slug(...(params.slug ?? [])).get()
+const fileParams: RouteParams["reader's-files.parts"] = { parts: ['user guides'] }
+routes["reader's-files"].parts(...fileParams.parts).get()
+const staticParams: RouteParams["O'Brien"] = undefined as never
+`,
+		)
+		const config = ts.readConfigFile(project.tsconfigPath, ts.sys.readFile)
+		expect(config.error).toBeUndefined()
+		const parsed = ts.parseJsonConfigFileContent(
+			config.config,
+			ts.sys,
+			project.root,
+		)
+		expect(parsed.errors).toEqual([])
+		const program = ts.createProgram(parsed.fileNames, {
+			...parsed.options,
+			strict: true,
+			types: [],
+			noEmitOnError: true,
+		})
+		const diagnostics = ts.getPreEmitDiagnostics(program)
+		expect(
+			diagnostics.map((diagnostic) =>
+				ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n'),
+			),
+		).toEqual([])
+		let generatedJs = ''
+		const emitted = program.emit(undefined, (fileName, contents) => {
+			if (fileName.endsWith('/routes.generated.js')) generatedJs = contents
+		})
+		expect(emitted.emitSkipped).toBe(false)
+		expect(emitted.diagnostics).toEqual([])
+		expect(generatedJs).not.toBe('')
+		const context = {
+			exports: {},
+			require: (name: string) => {
+				expect(name).toBe('safe-router/helpers')
+				return helpers
+			},
+		}
+		runInNewContext(generatedJs, context)
+		// biome-ignore lint/suspicious/noExplicitAny: generated routes are typechecked above and exercised at runtime here.
+		const { routes } = context.exports as { routes: any }
+		expect(routes["O'Brien"].get()).toBe("/O'Brien")
+		expect(routes["O'Brien"].id('a/b').slug().get()).toBe("/O'Brien/a%2Fb")
+		expect(
+			routes["O'Brien"].id('café').slug('first page', 'version?2#top').get(),
+		).toBe("/O'Brien/caf%C3%A9/first%20page/version%3F2%23top")
+		expect(routes.products.id('summer/sale')["editor's-notes"].get()).toBe(
+			"/products/summer%2Fsale/editor's-notes",
+		)
+		expect(
+			routes["reader's-files"].parts('user guides', 'café/intro', '100%').get(),
+		).toBe("/reader's-files/user%20guides/caf%C3%A9%2Fintro/100%25")
+		expect(routes.encodeURIComponent().get()).toBe('/')
+		expect(routes.encodeURIComponent('user guides', 'a/b').get()).toBe(
+			'/user%20guides/a%2Fb',
+		)
+		expect(
+			routes.products.id('already%20encoded').get({
+				q: 'café /?#%',
+				tags: ['one two', 'a/b'],
+			}),
+		).toBe(
+			'/products/already%2520encoded?q=caf%C3%A9+%2F%3F%23%25&tags=one+two&tags=a%2Fb',
+		)
 	})
 
 	test('watchRoutes regenerates when routes change', async () => {
@@ -87,7 +175,7 @@ export default function Page(_props: Props) {
 				const generated = fs.readFileSync(project.outputFilePath, 'utf8')
 				expect(generated).toContain('settings: {')
 				expect(generated).toContain(
-					"get: buildRoute<{ view: string }>('/settings')",
+					'get: buildRoute<{ view: string }>("/settings")',
 				)
 			})
 		} finally {
