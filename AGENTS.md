@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-`safe-router` is a TypeScript package that generates type-safe route helpers from file-based routing conventions. It runs as a TypeScript language service plugin, watches the application's routes directory, and writes a generated `routes.generated.ts` file that exposes:
+`safe-router` is a TypeScript package that generates type-safe route helpers from file-based routing conventions. It runs as a TypeScript language service plugin or through the CLI/programmatic generator, and writes a generated `routes.generated.ts` file that exposes:
 
 - a `routes` object for URL construction with autocomplete and type safety;
 - a `RouteParams` type keyed by generated route names;
@@ -47,6 +47,7 @@ Notes:
 - Preserve existing router adapter boundaries. Framework-specific file-system rules belong in `src/service/routers/`.
 - Do not edit generated route files by hand. Change the compiler/build-tree logic and update tests instead.
 - Keep generated output stable unless the behavior change is intentional and covered by tests.
+- Path helpers receive raw values: encode each dynamic/catch-all item with `encodeURIComponent`, preserving structural separators and query behavior. Serialize static URL literals and route type keys rather than placing names between raw quotes.
 - The project uses ambient types in `src/types.d.ts` for internal tree/path/search-param shapes.
 
 ## Route Generation Model
@@ -68,9 +69,10 @@ When changing route semantics, update the relevant adapter and add or adjust tes
 - Use existing mocks in `src/mocks/` where possible.
 - For router-specific behavior, prefer small fixture-like trees or mocked file systems over broad integration tests.
 - Run at least `npm test` after behavior changes. Run `npm run build` when changing exported types, generated output, or TypeScript plugin code.
+- For CLI generation changes, cover generated TypeScript compilation and runtime URLs in `src/tests/generate.test.ts`. Use benign URL values and ordinary route names in regressions.
 
 ## Dependency And Release Notes
 
 - Keep `package-lock.json` in sync when changing dependencies.
 - Public package exports are defined in `package.json`; avoid adding new public paths without a deliberate API decision.
-- The package publishes `dist/service` and `src/helpers`, so helper changes may affect consumers directly.
+- The package publishes compiled CLI, generator, service, and helper files under `dist/`; helper changes may affect consumers directly.
