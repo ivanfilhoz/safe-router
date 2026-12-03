@@ -42,7 +42,7 @@
 		"coverage": "jest --coverage"
 	},
 	"devDependencies": {
-		"@biomejs/biome": "1.9.2",
+		"@biomejs/biome": "2.6.8",
 		"@types/jest": "^29.5.13",
 		"@types/mock-fs": "^4.13.4",
 		"@types/node": "^22.7.2",

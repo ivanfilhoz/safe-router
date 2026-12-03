@@ -178,7 +178,9 @@ function collectTypeScriptFiles(dir: string) {
 		const entryPath = path.join(dir, entry.name)
 
 		if (entry.isDirectory()) {
-			collectTypeScriptFiles(entryPath).forEach((file) => files.push(file))
+			collectTypeScriptFiles(entryPath).forEach((file) => {
+				files.push(file)
+			})
 			continue
 		}
 
