@@ -10,7 +10,9 @@ export const buildRoute =
 				(acc, [key, value]) => {
 					if (value === undefined) return acc
 					const values = typeof value === 'string' ? [value] : value
-					values.forEach((value) => acc.append(key, value))
+					values.forEach((value) => {
+						acc.append(key, value)
+					})
 					return acc
 				},
 				new URLSearchParams(),

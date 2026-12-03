@@ -9,9 +9,7 @@ export function getDocUrlFromPath(path: Path) {
 				return `{${name}}`
 			}
 
-			if (type === 'catchAll' || type === 'optionalCatchAll') {
-				return `{${name}[0]}/{${name}[1]}/...`
-			}
+			return `{${name}[0]}/{${name}[1]}/...`
 		})
 		.join('/')
 

@@ -24,7 +24,7 @@ export function generate(
 				options: info.project.getCompilerOptions(),
 			})
 		}
-	} catch (e) {
+	} catch {
 		logger.info('safe-router: failed to get TypeScript program')
 		return
 	}
