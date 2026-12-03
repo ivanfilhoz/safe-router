@@ -74,5 +74,6 @@ When changing route semantics, update the relevant adapter and add or adjust tes
 ## Dependency And Release Notes
 
 - Keep `package-lock.json` in sync when changing dependencies.
+- Use `npm version patch --no-git-tag-version` for a patch release. Merging the bump into `main` triggers the `Publish to npm` workflow. Verify the published version in the npm registry after the workflow succeeds.
 - Public package exports are defined in `package.json`; avoid adding new public paths without a deliberate API decision.
 - The package publishes compiled CLI, generator, service, and helper files under `dist/`; helper changes may affect consumers directly.
