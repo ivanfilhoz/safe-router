@@ -1,3 +1,4 @@
+import ts from 'typescript'
 import { createMockProgram } from '../mocks/program'
 import { buildSearchParamsMap } from '../service/buildSearchParamsMap'
 
@@ -23,7 +24,7 @@ describe('buildSearchParamsMap', () => {
 			[routeFileName]: routeSourceCode,
 		})
 
-		const searchParamsMap = buildSearchParamsMap(program)
+		const searchParamsMap = buildSearchParamsMap(ts, program)
 		expect(searchParamsMap).toEqual({
 			[routeFileName]: {
 				tab: {
@@ -46,7 +47,7 @@ describe('buildSearchParamsMap', () => {
 			),
 		})
 
-		const searchParamsMap = buildSearchParamsMap(program)
+		const searchParamsMap = buildSearchParamsMap(ts, program)
 		expect(searchParamsMap).toEqual({
 			[routeFileName]: {
 				tab: {
@@ -72,7 +73,7 @@ export type { CreateSearchParams } from 'safe-router/helpers'
 `,
 		})
 
-		const searchParamsMap = buildSearchParamsMap(program)
+		const searchParamsMap = buildSearchParamsMap(ts, program)
 		expect(searchParamsMap).toEqual({
 			[routeFileName]: {
 				tab: {
@@ -109,7 +110,7 @@ export type AppSearchParams<T extends Record<string, string | string[] | undefin
 `,
 		})
 
-		const searchParamsMap = buildSearchParamsMap(program)
+		const searchParamsMap = buildSearchParamsMap(ts, program)
 		expect(searchParamsMap).toEqual({
 			[routeFileName]: {
 				tab: {

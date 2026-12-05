@@ -5,6 +5,7 @@ import { compile } from './compile'
 import type { RouterName } from './routerRegistry'
 
 export type GenerateRoutesFromProgramOptions = {
+	compiler: typeof ts
 	program: ts.Program
 	router: RouterName
 	routesDirPath: string
@@ -17,12 +18,13 @@ export type GenerateRoutesFromProgramResult = {
 }
 
 export function generateRoutesFromProgram({
+	compiler,
 	program,
 	router,
 	routesDirPath,
 	outputFilePath,
 }: GenerateRoutesFromProgramOptions): GenerateRoutesFromProgramResult {
-	const contents = compile(program, router, routesDirPath)
+	const contents = compile(compiler, program, router, routesDirPath)
 
 	fs.mkdirSync(path.dirname(outputFilePath), { recursive: true })
 	fs.writeFileSync(outputFilePath, contents, 'utf8')

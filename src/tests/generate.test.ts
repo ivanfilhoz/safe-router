@@ -32,6 +32,44 @@ describe('generateRoutes', () => {
 		expect(generated).toContain('"utm-source"?: string[]')
 	})
 
+	test('CLI generates typed routes when TypeScript only exposes its version', () => {
+		const project = createNextAppProject()
+		jest.doMock('typescript', () => ({ version: '7.0.2' }))
+		const log = jest.spyOn(console, 'log').mockImplementation(() => {})
+
+		try {
+			jest.isolateModules(() => {
+				const { runCli }: typeof import('../cli') = require('../cli')
+				expect(runCli(['generate', '--config', project.tsconfigPath])).toBe(0)
+			})
+		} finally {
+			log.mockRestore()
+			jest.dontMock('typescript')
+		}
+
+		const generated = fs.readFileSync(project.outputFilePath, 'utf8')
+		expect(generated).toContain('"products.id": { id: string }')
+		expect(generated).toContain('"utm-source"?: string[]')
+		const config = ts.readConfigFile(project.tsconfigPath, ts.sys.readFile)
+		const parsed = ts.parseJsonConfigFileContent(
+			config.config,
+			ts.sys,
+			project.root,
+		)
+		const program = ts.createProgram(parsed.fileNames, parsed.options)
+		expect(ts.getPreEmitDiagnostics(program)).toEqual([])
+
+		const { outputText } = ts.transpileModule(generated, {
+			compilerOptions: { module: ts.ModuleKind.CommonJS },
+		})
+		const context = { exports: {}, require: () => helpers }
+		runInNewContext(outputText, context)
+		const { routes } = context.exports as {
+			routes: { products: { id: (id: string) => { get: () => string } } }
+		}
+		expect(routes.products.id('123').get()).toBe('/products/123')
+	})
+
 	test('CLI generate writes routes in one shot without tsserver', () => {
 		const project = createNextAppProject()
 		for (const route of [
@@ -148,16 +186,17 @@ const staticParams: RouteParams["O'Brien"] = undefined as never
 		)
 	})
 
-	test('watchRoutes regenerates when routes change', async () => {
+	test('watchRoutes regenerates for new routes and subsequent edits', async () => {
 		const project = createNextAppProject()
 		const settingsDir = path.join(project.root, 'src', 'app', 'settings')
 		fs.mkdirSync(settingsDir, { recursive: true })
+		const pagePath = path.join(settingsDir, 'page.tsx')
 
 		const watcher = watchRoutes({ tsconfigPath: project.tsconfigPath })
 
 		try {
 			fs.writeFileSync(
-				path.join(settingsDir, 'page.tsx'),
+				pagePath,
 				`
 import type { CreateSearchParams } from '@/routes'
 
@@ -176,6 +215,14 @@ export default function Page(_props: Props) {
 				expect(generated).toContain('settings: {')
 				expect(generated).toContain(
 					'get: buildRoute<{ view: string }>("/settings")',
+				)
+			})
+
+			const page = fs.readFileSync(pagePath, 'utf8')
+			fs.writeFileSync(pagePath, page.replace('view: string', 'tab: string'))
+			await waitFor(() => {
+				expect(fs.readFileSync(project.outputFilePath, 'utf8')).toContain(
+					'get: buildRoute<{ tab: string }>("/settings")',
 				)
 			})
 		} finally {
@@ -221,12 +268,10 @@ export default function Page(_props: Props) {
 			`${JSON.stringify(
 				{
 					compilerOptions: {
-						baseUrl: '.',
 						jsx: 'preserve',
-						module: 'commonjs',
-						moduleResolution: 'node',
+						module: 'nodenext',
 						paths: {
-							'@/*': ['src/*'],
+							'@/*': ['./src/*'],
 							'safe-router/helpers': [helpersPath],
 						},
 						plugins: [

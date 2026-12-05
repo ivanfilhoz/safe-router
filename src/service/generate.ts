@@ -1,5 +1,5 @@
 import * as path from 'node:path'
-import ts from 'typescript'
+import type ts from 'typescript'
 import { generateRoutesFromProgram } from './generateRoutesFromProgram'
 import type { RouterName } from './routerRegistry'
 
@@ -7,6 +7,7 @@ const RETRY_DELAY = 1000
 const MAX_RETRY_COUNT = 10
 
 export function generate(
+	compiler: typeof ts,
 	info: ts.server.PluginCreateInfo,
 	routerName: RouterName,
 	routesDir: string,
@@ -19,7 +20,7 @@ export function generate(
 
 	try {
 		if (!program) {
-			program = ts.createProgram({
+			program = compiler.createProgram({
 				rootNames: info.project.getRootFiles(),
 				options: info.project.getCompilerOptions(),
 			})
@@ -40,7 +41,14 @@ export function generate(
 		)
 		setTimeout(
 			() =>
-				generate(info, routerName, routesDir, routesFilePath, retryCount + 1),
+				generate(
+					compiler,
+					info,
+					routerName,
+					routesDir,
+					routesFilePath,
+					retryCount + 1,
+				),
 			RETRY_DELAY,
 		)
 		return
@@ -48,6 +56,7 @@ export function generate(
 
 	logger.info('safe-router: compiling routes file')
 	generateRoutesFromProgram({
+		compiler,
 		outputFilePath: routesFilePath,
 		program,
 		router: routerName,

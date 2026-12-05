@@ -5,11 +5,12 @@ import { compileRoutes } from './compileRoutes'
 import { getRouterAdapter } from './routerRegistry'
 
 export function compile(
+	compiler: typeof ts,
 	program: ts.Program,
 	routerName: string,
 	routesDir: string,
 ): string {
-	const searchParamsMap = buildSearchParamsMap(program)
+	const searchParamsMap = buildSearchParamsMap(compiler, program)
 
 	const router = getRouterAdapter(routerName)
 	if (!router) {

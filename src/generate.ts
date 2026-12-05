@@ -1,16 +1,12 @@
 import { spawnSync } from 'node:child_process'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
-import ts from 'typescript'
-import {
-	type GenerateRoutesFromProgramResult,
-	generateRoutesFromProgram,
-} from './service/generateRoutesFromProgram'
-import {
-	type SafeRouterPluginConfig,
-	resolveGenerationConfig,
-} from './service/generationConfig'
-import { throttle } from './service/throttle'
+import { watch } from 'chokidar'
+import type ts from 'typescript'
+import { compiler } from './service/compiler'
+import { generateRoutesFromProgram } from './service/generateRoutesFromProgram'
+import { resolveGenerationConfig } from './service/generationConfig'
+import type { SafeRouterPluginConfig } from './service/pluginConfig'
 
 export type FormatOption = 'biome' | 'prettier' | false
 
@@ -21,8 +17,9 @@ export type GenerateRoutesOptions = SafeRouterPluginConfig & {
 	logger?: (message: string) => void
 }
 
-export type GenerateRoutesResult = GenerateRoutesFromProgramResult & {
+export type GenerateRoutesResult = {
 	configPath: string
+	contents: string
 	projectRoot: string
 	router: string
 	routesDir: string
@@ -77,26 +74,47 @@ export function watchRoutes(
 	options.onGenerated?.(initialResult)
 	logger(`safe-router: watching directory: ${context.resolvedConfig.routesDir}`)
 
-	if (!ts.sys.watchDirectory) {
-		throw new Error(
-			'The current TypeScript host does not support watchDirectory',
-		)
+	let pendingGeneration: ReturnType<typeof setTimeout> | undefined
+	const scheduleGeneration = (reconcileStartup = false) => {
+		clearTimeout(pendingGeneration)
+		pendingGeneration = setTimeout(() => {
+			let result: GenerateRoutesResult
+			try {
+				result = generateRoutes(options)
+			} catch (error) {
+				logger(`safe-router: failed to generate routes file: ${error}`)
+				return
+			}
+
+			if (
+				reconcileStartup &&
+				result.outputFilePath === initialResult.outputFilePath &&
+				result.contents === initialResult.contents
+			) {
+				return
+			}
+
+			logger(`safe-router: generated ${result.outputFile}`)
+			options.onGenerated?.(result)
+		}, 300)
 	}
 
-	const generate = throttle(() => {
-		const result = generateRoutes(options)
-		logger(`safe-router: generated ${context.resolvedConfig.outputFile}`)
-		options.onGenerated?.(result)
-	}, 300)
-
-	const watcher = ts.sys.watchDirectory(
-		context.resolvedConfig.routesDirPath,
-		() => generate(),
-		true,
-	)
+	const watcher = watch(context.resolvedConfig.routesDirPath, {
+		ignoreInitial: true,
+		ignored: context.resolvedConfig.outputFilePath,
+	})
+		.on('all', () => scheduleGeneration())
+		// Rescan for changes made between initial generation and watcher setup.
+		.once('ready', () => scheduleGeneration(true))
+		.on('error', (error) =>
+			logger(`safe-router: route watcher error: ${error}`),
+		)
 
 	return {
-		close: () => watcher.close(),
+		close: () => {
+			clearTimeout(pendingGeneration)
+			void watcher.close()
+		},
 		initialResult,
 	}
 }
@@ -132,12 +150,13 @@ function resolveGenerationContext(
 function generateRoutesForContext(
 	context: GenerationContext,
 ): GenerateRoutesResult {
-	const program = ts.createProgram({
+	const program = compiler.createProgram({
 		options: context.parsedConfig.options,
 		projectReferences: context.parsedConfig.projectReferences,
 		rootNames: context.parsedConfig.fileNames,
 	})
 	const result = generateRoutesFromProgram({
+		compiler,
 		outputFilePath: context.resolvedConfig.outputFilePath,
 		program,
 		router: context.resolvedConfig.router,
@@ -163,9 +182,9 @@ function resolveTsconfigPath(options: GenerateRoutesOptions) {
 		return path.resolve(projectRoot, options.tsconfigPath)
 	}
 
-	const configPath = ts.findConfigFile(
+	const configPath = compiler.findConfigFile(
 		projectRoot,
-		ts.sys.fileExists,
+		compiler.sys.fileExists,
 		'tsconfig.json',
 	)
 
@@ -177,15 +196,15 @@ function resolveTsconfigPath(options: GenerateRoutesOptions) {
 }
 
 function parseTsconfig(configPath: string) {
-	const config = ts.readConfigFile(configPath, ts.sys.readFile)
+	const config = compiler.readConfigFile(configPath, compiler.sys.readFile)
 
 	if (config.error) {
 		throw new Error(formatDiagnostics([config.error]))
 	}
 
-	const parsed = ts.parseJsonConfigFileContent(
+	const parsed = compiler.parseJsonConfigFileContent(
 		config.config,
-		ts.sys,
+		compiler.sys,
 		path.dirname(configPath),
 		undefined,
 		configPath,
@@ -251,9 +270,9 @@ function getFormatterCommand(
 }
 
 function formatDiagnostics(diagnostics: ts.Diagnostic[]) {
-	return ts.formatDiagnosticsWithColorAndContext(diagnostics, {
+	return compiler.formatDiagnosticsWithColorAndContext(diagnostics, {
 		getCanonicalFileName: (fileName) => fileName,
-		getCurrentDirectory: ts.sys.getCurrentDirectory,
-		getNewLine: () => ts.sys.newLine,
+		getCurrentDirectory: compiler.sys.getCurrentDirectory,
+		getNewLine: () => compiler.sys.newLine,
 	})
 }

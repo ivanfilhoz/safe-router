@@ -12,6 +12,7 @@ The current code supports multiple router adapters: Next.js App Router, Next.js 
 
 ## Repository Layout
 
+- `src/generate.ts` implements generation and watch mode for the CLI and programmatic API.
 - `src/service/index.ts` is the TypeScript language service plugin entry point. It reads plugin config, resolves the router adapter, watches the routes directory, and calls generation.
 - `src/service/generate.ts` coordinates TypeScript program access, readiness retries, compilation, and writing the generated file.
 - `src/service/compile.ts` builds the generated file by combining route object output and route param types.
@@ -43,6 +44,7 @@ Notes:
 ## Coding Conventions
 
 - Keep TypeScript strict and CommonJS-compatible; the published entry point is `dist/service/index.js`.
+- Keep each `Program` and its compiler API paired. The TypeScript 5/6 editor plugin receives the compiler from `tsserver`. The CLI and programmatic generator use the installed compiler API or fall back to bundled `@typescript/typescript6` for TS 7.0 projects. The README recommends the CLI watcher across supported versions. Projects using the watcher should keep the plugin entry out of the editor's `tsconfig.json` to avoid two generators.
 - Match Biome formatting: tabs for indentation, single quotes, and no required semicolons.
 - Prefer small pure helpers in `src/service/` and cover behavior with focused Jest tests.
 - Preserve existing router adapter boundaries. Framework-specific file-system rules belong in `src/service/routers/`.
@@ -55,8 +57,8 @@ Notes:
 
 The generation flow is:
 
-1. The TypeScript plugin reads `router` and `outputFile` from `tsconfig` plugin config.
-2. It selects a router adapter from `src/service/routers/`.
+1. The editor plugin reads its config from `tsconfig.json`. The CLI and programmatic API also accept explicit options.
+2. The generator selects a router adapter from `src/service/routers/`.
 3. The adapter builds a route `Tree` from file-system routes.
 4. `buildSearchParamsMap` inspects TypeScript source files for `CreateSearchParams`.
 5. `compileRoutes` emits the fluent `routes` object.
@@ -71,6 +73,7 @@ When changing route semantics, update the relevant adapter and add or adjust tes
 - For router-specific behavior, prefer small fixture-like trees or mocked file systems over broad integration tests.
 - Run at least `npm test` after behavior changes. Run `npm run build` when changing exported types, generated output, or TypeScript plugin code.
 - For CLI generation changes, cover generated TypeScript compilation and runtime URLs in `src/tests/generate.test.ts`. Use benign URL values and ordinary route names in regressions.
+- For compiler dependency or packaging changes, install the `npm pack` tarball into a TypeScript 7 project and check `safe-router generate`, `safe-router generate --watch`, and `tsc --noEmit`. Confirm the project's `tsc --version` still reports its own compiler.
 
 ## Dependency And Release Notes
 
