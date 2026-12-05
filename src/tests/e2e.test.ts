@@ -130,7 +130,12 @@ describe('examples e2e', () => {
 		({ name, router, exampleDir, routesDir, assert }) => {
 			const program = createExampleProgram(path.join(rootDir, exampleDir))
 			const outputPath = path.join(generatedDir, `${name}.generated.ts`)
-			const generated = compile(program, router, path.join(rootDir, routesDir))
+			const generated = compile(
+				ts,
+				program,
+				router,
+				path.join(rootDir, routesDir),
+			)
 
 			fs.mkdirSync(path.dirname(outputPath), { recursive: true })
 			fs.writeFileSync(outputPath, generated, 'utf-8')

@@ -33,45 +33,57 @@ you get autocomplete and route parameter types:
 
 ## Requirements
 
-- [TypeScript](https://www.typescriptlang.org/) >=5.0
+- [TypeScript](https://www.typescriptlang.org/) 5.x, 6.x, or 7.0.
 
 ## Setup
 
-Install `safe-router` and make sure your editor uses your workspace TypeScript version.
+Install `safe-router` in a project that uses a supported version of TypeScript.
 
 ```bash
 npm install safe-router
-npm install --save-dev typescript
 ```
 
-`safe-router/helpers` is published as compiled JavaScript with TypeScript declarations, so app bundlers do not need to transpile `safe-router` just to consume the generated route helpers.
+`safe-router/helpers` ships as compiled JavaScript with TypeScript declarations, so application bundlers can consume the generated routes directly.
 
-In VS Code, add this to `.vscode/settings.json`:
+### Automatic route generation with a VS Code task
 
-```jsonc
+Use the same task with TypeScript 5.x, 6.x, or 7.0. Add it to `.vscode/tasks.json` and allow automatic tasks in the trusted workspace. When the folder opens, the watcher generates `routes.generated.ts` and keeps it up to date as route files are added, saved, or removed. [VS Code automatic tasks](https://code.visualstudio.com/docs/debugtest/tasks#_control-automatic-task-execution)
+
+```json
 {
-  "typescript.tsdk": "node_modules/typescript/lib"
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Watch safe-router routes",
+      "type": "shell",
+      "command": "npx safe-router generate --watch",
+      "isBackground": true,
+      "problemMatcher": [],
+      "runOptions": { "runOn": "folderOpen" }
+    }
+  ]
 }
 ```
 
-Then add the TypeScript plugin to `tsconfig.json`.
+The command defaults to Next.js App Router. For other frameworks, pass `--router` in the task command, such as `npx safe-router generate --watch --router astro`. In other editors, run the same command in a terminal. Use `npx safe-router generate` for a single run in [build scripts and CI](#cli--ci--agent-workflows).
 
-```jsonc
-{
-  "compilerOptions": {
-    "plugins": [
-      {
-        "name": "safe-router",
-        "router": "nextjs-app"
-      }
-    ]
-  }
-}
-```
+If the `tsconfig.json` used by the editor already lists `safe-router` under `compilerOptions.plugins`, remove that entry when switching to the task. The TypeScript 5.x and 6.x language servers would otherwise start the plugin and generate the same file alongside the watcher. To keep CLI settings in a file, use a [separate configuration](#configuration).
+
+### Optional editor plugin for TypeScript 5.x and 6.x
+
+Editors running `tsserver` from TypeScript 5.x or 6.x can generate routes through the plugin. Add the [safe-router entry](#configuration) to the editor's `tsconfig.json` and let the plugin generate routes when the editor loads the project.
+
+In VS Code, disable the native TypeScript 7 language server for the workspace if it is active. Point `js/ts.tsdk.path` in `.vscode/settings.json` to the `lib` directory of your TypeScript 5 or 6 installation, usually `./node_modules/typescript/lib`. Open a TypeScript file, run **TypeScript: Select TypeScript Version**, and choose **Use Workspace Version**. You can also point this setting at a separate TypeScript 6 installation while using TypeScript 7 to build the project. [VS Code workspace TypeScript setup](https://code.visualstudio.com/docs/typescript/typescript-transpiling#_using-the-workspace-version-of-typescript)
+
+### TypeScript 7 support
+
+The native TypeScript 7.0 language server uses the generated file for type checking and autocomplete. Use the task to keep that file current while the editor runs the native server. [TypeScript 7.0 release announcement](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/)
+
+The CLI and `safe-router/generate` look for `createProgram` in the project's `typescript` package. With TypeScript 5 or 6 they use the project's compiler API to read `tsconfig.json` and analyze types such as `CreateSearchParams`. With TypeScript 7.0 they load safe-router's bundled copy of Microsoft's `@typescript/typescript6` compatibility package. The project's ordinary TypeScript 7.0 installation provides `tsc` for checking the app and its generated routes.
 
 ## Configuration
 
-`safe-router` can be configured through the TypeScript plugin entry in `tsconfig.json`. The editor plugin and the CLI both read these options, so a single config can serve IDE, CI, and agent workflows.
+Pass options through the [CLI flags](#cli-options) or a `safe-router` entry under `compilerOptions.plugins`. The editor plugin reads this entry from `tsconfig.json`. To configure the CLI watcher through a file, put the entry in a separate `tsconfig.safe-router.json` that extends the app's `tsconfig.json`, then add `--config tsconfig.safe-router.json` to the task command.
 
 ```jsonc
 {
@@ -147,7 +159,7 @@ If both layouts exist or you want to be explicit, set `srcDir` or `routesDir`:
 
 ## CLI / CI / Agent Workflows
 
-Use the CLI when you need deterministic route generation outside an IDE or `tsserver`, such as CI, build scripts, and agentic coding workflows.
+Use the CLI to generate routes independently of the editor in CI, build scripts, and agent workflows.
 
 ```bash
 npx safe-router generate
@@ -155,29 +167,7 @@ npx safe-router generate --config tsconfig.json
 npx safe-router generate --watch
 ```
 
-For a Next.js App Router project that uses `src/app`, keep the plugin config in `tsconfig.json` and run the CLI from the project root:
-
-```jsonc
-{
-  "compilerOptions": {
-    "baseUrl": ".",
-    "paths": {
-      "@/*": ["src/*"]
-    },
-    "plugins": [
-      {
-        "name": "safe-router",
-        "router": "nextjs-app",
-        "srcDir": "src",
-        "routesDir": "src/app",
-        "outputFile": "src/routes.generated.ts"
-      }
-    ]
-  }
-}
-```
-
-Then wire generation before commands that need the generated file:
+For a Next.js App Router project, run the CLI from the project root. It detects `app` or `src/app` by default. Wire generation into commands that need the generated file:
 
 ```jsonc
 {
@@ -190,15 +180,9 @@ Then wire generation before commands that need the generated file:
 }
 ```
 
-During local development you can keep the generator running:
+### CLI options
 
-```bash
-safe-router generate --watch
-```
-
-CLI options:
-
-- `--config <path>`: Path to `tsconfig.json`. Defaults to the nearest `tsconfig.json` from the current directory.
+- `--config <path>`: Path to a TypeScript configuration file. Defaults to the nearest `tsconfig.json` from the current directory.
 - `--watch`: Watch the resolved routes directory and regenerate on changes.
 - `--project-root <dir>`: Project root for resolving `routesDir` and `outputFile`. Defaults to the config directory.
 - `--router <name>`, `--src-dir <dir>`, `--routes-dir <dir>`, and `--output-file <path>`: Override the matching `tsconfig` plugin option.

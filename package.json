@@ -34,13 +34,20 @@
 	],
 	"scripts": {
 		"lint": "biome lint",
-		"build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsc",
-		"watch": "tsc --watch",
+		"build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && node node_modules/typescript/bin/tsc",
+		"watch": "node node_modules/typescript/bin/tsc --watch",
 		"test": "jest",
 		"test:e2e": "jest src/tests/e2e.test.ts --runInBand --no-watchman",
 		"test:watch": "jest --watch",
 		"coverage": "jest --coverage"
 	},
+	"dependencies": {
+		"@typescript/typescript6": "^6.0.2",
+		"chokidar": "^4.0.3"
+	},
+	"bundleDependencies": [
+		"@typescript/typescript6"
+	],
 	"devDependencies": {
 		"@biomejs/biome": "2.6.8",
 		"@types/jest": "^29.5.13",
