@@ -35,6 +35,7 @@ npm run coverage
 Notes:
 
 - `npm test` runs Jest through `ts-jest`.
+- `npm run coverage` generates `coverage/lcov.info`. The `Coverage` workflow uploads it to Codecov on pushes to `main` or `beta` and on pull requests targeting either branch.
 - `npm run build` runs `tsc` and emits CommonJS output to `dist/`.
 - `npm run lint` runs the version of Biome pinned in `package.json`. Keep `biome.json` compatible with that version and CodeRabbit. Use `npm run lint -- package.json` to check the manifest directly.
 - The example app has its own `package.json` under `examples/nextjs/`.
