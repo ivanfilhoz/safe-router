@@ -3,8 +3,9 @@ import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { watch } from 'chokidar'
 import type ts from 'typescript'
+import { compile } from './service/compile'
 import { compiler } from './service/compiler'
-import { generateRoutesFromProgram } from './service/generateRoutesFromProgram'
+import { writeGeneratedRoutes } from './service/generateRoutesFromProgram'
 import { resolveGenerationConfig } from './service/generationConfig'
 import type { SafeRouterPluginConfig } from './service/pluginConfig'
 
@@ -46,21 +47,8 @@ type GenerationContext = {
 export function generateRoutes(
 	options: GenerateRoutesOptions = {},
 ): GenerateRoutesResult {
-	const context = resolveGenerationContext(options)
-	const result = generateRoutesForContext(context)
-
-	if (options.format) {
-		formatGeneratedFile(
-			context.resolvedConfig.outputFilePath,
-			options.format,
-			context.resolvedConfig.projectRoot,
-		)
-		result.contents = fs.readFileSync(
-			context.resolvedConfig.outputFilePath,
-			'utf8',
-		)
-	}
-
+	const result = renderRoutes(resolveGenerationContext(options))
+	writeRoutes(result, options.format)
 	return result
 }
 
@@ -69,9 +57,19 @@ export function watchRoutes(
 ): WatchRoutesResult {
 	const context = resolveGenerationContext(options)
 	const logger = options.logger ?? (() => {})
-	const initialResult = generateRoutes(options)
+	const initialResult = renderRoutes(context)
+	let lastRawContents = initialResult.contents
+	let lastFormat = options.format
+	writeRoutes(initialResult, lastFormat)
 	let lastOutputFilePath = initialResult.outputFilePath
 	let lastContents = initialResult.contents
+	const normalizeWatchPath = (filePath: string) => {
+		const resolved = path.resolve(filePath)
+		return compiler.sys.useCaseSensitiveFileNames
+			? resolved
+			: resolved.toLowerCase()
+	}
+	let ignoredOutputPath = normalizeWatchPath(lastOutputFilePath)
 
 	options.onGenerated?.(initialResult)
 	logger(`safe-router: watching directory: ${context.resolvedConfig.routesDir}`)
@@ -82,7 +80,23 @@ export function watchRoutes(
 		pendingGeneration = setTimeout(() => {
 			let result: GenerateRoutesResult
 			try {
-				result = generateRoutes(options)
+				result = renderRoutes(resolveGenerationContext(options))
+				const rawContents = result.contents
+				const format = options.format
+				if (
+					reconcileStartup &&
+					result.outputFilePath === lastOutputFilePath &&
+					rawContents === lastRawContents &&
+					format === lastFormat &&
+					outputMatches(result.outputFilePath, lastContents)
+				) {
+					return
+				}
+
+				ignoredOutputPath = normalizeWatchPath(result.outputFilePath)
+				writeRoutes(result, format)
+				lastRawContents = rawContents
+				lastFormat = format
 			} catch (error) {
 				logger(`safe-router: failed to generate routes file: ${error}`)
 				return
@@ -105,9 +119,12 @@ export function watchRoutes(
 
 	const watcher = watch(context.resolvedConfig.routesDirPath, {
 		ignoreInitial: true,
-		ignored: context.resolvedConfig.outputFilePath,
 	})
-		.on('all', () => scheduleGeneration())
+		.on('all', (_event, filePath) => {
+			if (normalizeWatchPath(filePath) !== ignoredOutputPath) {
+				scheduleGeneration()
+			}
+		})
 		// Rescan for changes made between initial generation and watcher setup.
 		.once('ready', () => scheduleGeneration(true))
 		.on('error', (error) =>
@@ -151,31 +168,48 @@ function resolveGenerationContext(
 	}
 }
 
-function generateRoutesForContext(
-	context: GenerationContext,
-): GenerateRoutesResult {
+function renderRoutes(context: GenerationContext): GenerateRoutesResult {
 	const program = compiler.createProgram({
 		options: context.parsedConfig.options,
 		projectReferences: context.parsedConfig.projectReferences,
 		rootNames: context.parsedConfig.fileNames,
 	})
-	const result = generateRoutesFromProgram({
+	const contents = compile(
 		compiler,
-		outputFilePath: context.resolvedConfig.outputFilePath,
 		program,
-		router: context.resolvedConfig.router,
-		routesDirPath: context.resolvedConfig.routesDirPath,
-	})
+		context.resolvedConfig.router,
+		context.resolvedConfig.routesDirPath,
+	)
 
 	return {
-		...result,
 		configPath: context.configPath,
+		contents,
 		outputFile: context.resolvedConfig.outputFile,
 		outputFilePath: context.resolvedConfig.outputFilePath,
 		projectRoot: context.resolvedConfig.projectRoot,
 		router: context.resolvedConfig.router,
 		routesDir: context.resolvedConfig.routesDir,
 		routesDirPath: context.resolvedConfig.routesDirPath,
+	}
+}
+
+function writeRoutes(
+	result: GenerateRoutesResult,
+	format: FormatOption | undefined,
+) {
+	writeGeneratedRoutes(result.outputFilePath, result.contents)
+	if (format) {
+		formatGeneratedFile(result.outputFilePath, format, result.projectRoot)
+		result.contents = fs.readFileSync(result.outputFilePath, 'utf8')
+	}
+}
+
+function outputMatches(filePath: string, contents: string) {
+	try {
+		return fs.readFileSync(filePath, 'utf8') === contents
+	} catch (error) {
+		if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false
+		throw error
 	}
 }
 

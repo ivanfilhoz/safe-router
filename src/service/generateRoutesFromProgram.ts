@@ -26,11 +26,15 @@ export function generateRoutesFromProgram({
 }: GenerateRoutesFromProgramOptions): GenerateRoutesFromProgramResult {
 	const contents = compile(compiler, program, router, routesDirPath)
 
-	fs.mkdirSync(path.dirname(outputFilePath), { recursive: true })
-	fs.writeFileSync(outputFilePath, contents, 'utf8')
+	writeGeneratedRoutes(outputFilePath, contents)
 
 	return {
 		contents,
 		outputFilePath,
 	}
+}
+
+export function writeGeneratedRoutes(outputFilePath: string, contents: string) {
+	fs.mkdirSync(path.dirname(outputFilePath), { recursive: true })
+	fs.writeFileSync(outputFilePath, contents, 'utf8')
 }
