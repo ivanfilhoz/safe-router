@@ -70,6 +70,8 @@ export function watchRoutes(
 	const context = resolveGenerationContext(options)
 	const logger = options.logger ?? (() => {})
 	const initialResult = generateRoutes(options)
+	let lastOutputFilePath = initialResult.outputFilePath
+	let lastContents = initialResult.contents
 
 	options.onGenerated?.(initialResult)
 	logger(`safe-router: watching directory: ${context.resolvedConfig.routesDir}`)
@@ -88,12 +90,14 @@ export function watchRoutes(
 
 			if (
 				reconcileStartup &&
-				result.outputFilePath === initialResult.outputFilePath &&
-				result.contents === initialResult.contents
+				result.outputFilePath === lastOutputFilePath &&
+				result.contents === lastContents
 			) {
 				return
 			}
 
+			lastOutputFilePath = result.outputFilePath
+			lastContents = result.contents
 			logger(`safe-router: generated ${result.outputFile}`)
 			options.onGenerated?.(result)
 		}, 300)

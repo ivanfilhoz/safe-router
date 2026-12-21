@@ -230,6 +230,48 @@ export default function Page(_props: Props) {
 		}
 	})
 
+	test('watchRoutes notifies when startup reconciliation restores the initial routes', () => {
+		const project = createNextAppProject()
+		const routePath = path.join(
+			project.root,
+			'src/app/auth/[[...sign-in]]/page.tsx',
+		)
+		const original = fs.readFileSync(routePath, 'utf8')
+		const chokidar: typeof import('chokidar') = require('chokidar')
+		const events = new chokidar.FSWatcher()
+		const watch = jest.spyOn(chokidar, 'watch').mockReturnValue(events)
+		const onGenerated = jest.fn()
+		let watcher: ReturnType<typeof watchRoutes> | undefined
+
+		jest.useFakeTimers()
+		try {
+			watcher = watchRoutes({ tsconfigPath: project.tsconfigPath, onGenerated })
+			fs.writeFileSync(
+				routePath,
+				original.replace('tab: string', 'view: string'),
+			)
+			events.emit('all', 'change', routePath)
+			jest.runOnlyPendingTimers()
+			expect(onGenerated).toHaveBeenCalledTimes(2)
+			expect(onGenerated.mock.lastCall?.[0].contents).toContain('view: string')
+
+			fs.writeFileSync(routePath, original)
+			events.emit('all', 'change', routePath)
+			events.emit('ready')
+			jest.runOnlyPendingTimers()
+
+			expect(fs.readFileSync(project.outputFilePath, 'utf8')).toBe(
+				watcher.initialResult.contents,
+			)
+			expect(onGenerated).toHaveBeenCalledTimes(3)
+			expect(onGenerated).toHaveBeenLastCalledWith(watcher.initialResult)
+		} finally {
+			watcher?.close()
+			jest.useRealTimers()
+			watch.mockRestore()
+		}
+	})
+
 	function createNextAppProject() {
 		const root = fs.mkdtempSync(path.join(os.tmpdir(), 'safe-router-'))
 		tempRoots.push(root)
