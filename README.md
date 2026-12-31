@@ -45,9 +45,62 @@ npm install safe-router
 
 `safe-router/helpers` ships as compiled JavaScript with TypeScript declarations, so application bundlers can consume the generated routes directly.
 
-### Automatic route generation with a VS Code task
+### Automatic route generation
 
-Use the same task with TypeScript 5.x, 6.x, or 7.0. Add it to `.vscode/tasks.json` and allow automatic tasks in the trusted workspace. When the folder opens, the watcher generates `routes.generated.ts` and keeps it up to date as route files are added, saved, or removed. [VS Code automatic tasks](https://code.visualstudio.com/docs/debugtest/tasks#_control-automatic-task-execution)
+Check which **TypeScript language service** your editor runs. For example, your editor can run TypeScript 6 even when `tsc --version` reports 7.0.
+
+| Editor language service | Recommended setup |
+| --- | --- |
+| TypeScript 5.x or 6.x `tsserver` with local plugins enabled | [Use the plugin](#typescript-5-and-6). It starts when the editor loads your project. |
+| Native TypeScript 7.0 or any service that skips local plugins | [Start the CLI watcher](#typescript-7). It generates routes at startup and watches the routes directory. |
+
+Use **one generator per output file**. Both workflows give you autocomplete from `routes.generated.ts`. For [CI and fresh checkouts](#cli--ci--agent-workflows), run `npx safe-router generate` with your app's [configuration](#configuration) before type checking. `tsc` alone does not generate routes.
+
+#### TypeScript 5 and 6
+
+Add `safe-router` to [`compilerOptions.plugins`](https://www.typescriptlang.org/tsconfig/plugins.html) in the app's `tsconfig.json`. Keep any existing plugins. This example uses the default Next.js App Router. See [router examples](#router-examples) for other frameworks.
+
+```json
+{
+  "compilerOptions": {
+    "plugins": [{ "name": "safe-router" }]
+  }
+}
+```
+
+Open a TypeScript file in the app to load the project. [Verify generation](#verify-route-generation). If your editor skips the plugin, use the watcher below.
+
+#### TypeScript 7
+
+The [native TypeScript 7.0 server](https://www.typescriptlang.org/tsconfig/plugins.html) cannot load JavaScript `tsserver` plugins. The watcher also works with TS 5 and 6. When switching, remove only the `safe-router` entry from the editor's `tsconfig.json` and restart the language service.
+
+Add this script to the app's `package.json`. For other routers, append a flag such as `--router astro` or use a [separate config](#configuration).
+
+```json
+{
+  "scripts": {
+    "routes:watch": "safe-router generate --watch"
+  }
+}
+```
+
+Choose **one** of the editor setups below, or run `npm run routes:watch` in a terminal alongside your dev server. Stop the terminal watcher with Ctrl+C. In a monorepo, run one watcher from each app's directory.
+
+#### Editor setup
+
+<details>
+<summary><strong>VS Code</strong></summary>
+
+**TypeScript 5 and 6 · Plugin**
+
+If the native server is active, disable it for this workspace. Run **TypeScript: Select TypeScript Version** → **Use Workspace Version** with TS 5 or 6 installed. For a separate install, point [`js/ts.tsdk.path`](https://code.visualstudio.com/docs/typescript/typescript-transpiling#_using-the-workspace-version-of-typescript) at its `lib` directory first.
+
+**TypeScript 7 · Watcher**
+
+Save this task in `.vscode/tasks.json` at the root of the folder you open in VS Code.
+
+- **App folder open** — Use the task as shown.
+- **Monorepo root open** — Put the task in the repository's root `.vscode/tasks.json`. For an app in `apps/web`, add `"options": { "cwd": "${workspaceFolder}/apps/web" }` to the task.
 
 ```json
 {
@@ -65,38 +118,91 @@ Use the same task with TypeScript 5.x, 6.x, or 7.0. Add it to `.vscode/tasks.jso
 }
 ```
 
-The command defaults to Next.js App Router. For other frameworks, pass `--router` in the task command, such as `npx safe-router generate --watch --router astro`. In other editors, run the same command in a terminal. Use `npx safe-router generate` for a single run in [build scripts and CI](#cli--ci--agent-workflows).
+To reuse your script's options, set `command` to `npm run routes:watch`. In a trusted workspace, run [**Tasks: Manage Automatic Tasks**](https://code.visualstudio.com/docs/debugtest/tasks#_control-automatic-task-execution) → **Allow Automatic Tasks**, then reopen the folder.
 
-If the `tsconfig.json` used by the editor already lists `safe-router` under `compilerOptions.plugins`, remove that entry when switching to the task. The TypeScript 5.x and 6.x language servers would otherwise start the plugin and generate the same file alongside the watcher. To keep CLI settings in a file, use a [separate configuration](#configuration).
+</details>
 
-### Optional editor plugin for TypeScript 5.x and 6.x
+<details>
+<summary><strong>JetBrains (WebStorm and IntelliJ IDEA)</strong></summary>
 
-Editors running `tsserver` from TypeScript 5.x or 6.x can generate routes through the plugin. Add the [safe-router entry](#configuration) to the editor's `tsconfig.json` and let the plugin generate routes when the editor loads the project.
+**TypeScript 5 and 6 · Plugin**
 
-In VS Code, disable the native TypeScript 7 language server for the workspace if it is active. Point `js/ts.tsdk.path` in `.vscode/settings.json` to the `lib` directory of your TypeScript 5 or 6 installation, usually `./node_modules/typescript/lib`. Open a TypeScript file, run **TypeScript: Select TypeScript Version**, and choose **Use Workspace Version**. You can also point this setting at a separate TypeScript 6 installation while using TypeScript 7 to build the project. [VS Code workspace TypeScript setup](https://code.visualstudio.com/docs/typescript/typescript-transpiling#_using-the-workspace-version-of-typescript)
+In [WebStorm](https://www.jetbrains.com/help/webstorm/typescript-support.html) or [IntelliJ IDEA](https://www.jetbrains.com/help/idea/typescript-support.html), open **Settings → Languages & Frameworks → TypeScript**. Enable **TypeScript Language Service** and select the TS 5 or 6 package.
 
-### TypeScript 7 support
+**TypeScript 7 · Watcher**
 
-The native TypeScript 7.0 language server uses the generated file for type checking and autocomplete. Use the task to keep that file current while the editor runs the native server. [TypeScript 7.0 release announcement](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/)
+1. Create an [npm run configuration](https://www.jetbrains.com/help/webstorm/run-debug-configuration-npm.html) with the app's `package.json`, command `run-script` and script `routes:watch`.
+2. Add it under **Settings → Tools → Startup Tasks** in [WebStorm](https://www.jetbrains.com/help/webstorm/settings-tools-startup-tasks.html) or [IntelliJ IDEA](https://www.jetbrains.com/help/idea/settings-tools-startup-tasks.html) with npm support. It starts when the project opens.
 
-The CLI and `safe-router/generate` look for `createProgram` in the project's `typescript` package. With TypeScript 5 or 6 they use the project's compiler API to read `tsconfig.json` and analyze types such as `CreateSearchParams`. With TypeScript 7.0 they load safe-router's bundled copy of Microsoft's `@typescript/typescript6` compatibility package. The project's ordinary TypeScript 7.0 installation provides `tsc` for checking the app and its generated routes.
+To start the watcher only with your dev server, run both configurations in parallel using **Compound** and skip the startup task.
+
+</details>
+
+<details>
+<summary><strong>Neovim</strong></summary>
+
+**TypeScript 5 and 6 · Plugin**
+
+[`ts_ls`](https://github.com/neovim/nvim-lspconfig/blob/master/lsp/ts_ls.lua) wraps `tsserver` through `typescript-language-server`. For a separate TS 5 or 6 install, set [`init_options.tsserver.path`](https://github.com/typescript-language-server/typescript-language-server/blob/master/docs/configuration.md#tsserver-options) to its `lib/tsserver.js`.
+
+**TypeScript 7 · Watcher**
+
+With `nvim-lspconfig`, [`tsc`](https://github.com/neovim/nvim-lspconfig/blob/master/lsp/tsc.lua) runs the native TS 7 server. The watcher runs separately.
+
+For one app per session, enable [project-local configuration](https://neovim.io/doc/user/options/#project-config) with `vim.o.exrc = true` in `init.lua`. Save this as `.nvim.lua` beside the app's `package.json`.
+
+```lua
+if vim.g.safe_router_job then return end
+local app = vim.fs.dirname(debug.getinfo(1, 'S').source:sub(2))
+vim.g.safe_router_job = vim.fn.jobstart({ 'npm', 'run', 'routes:watch' }, {
+  cwd = app,
+  detach = false,
+  on_exit = function(_, code)
+    vim.g.safe_router_job = nil
+    if code ~= 0 then vim.notify('routes:watch stopped (exit ' .. code .. ')') end
+  end,
+})
+```
+
+Review the file and the npm script before trusting them. Open `.nvim.lua`, run `:trust`, then restart Neovim in the app directory. The [job](https://neovim.io/doc/user/vimfn/#jobstart-options) starts once per session and stops on exit. If you open the same app in multiple sessions, use one shared terminal watcher instead.
+
+</details>
+
+<details>
+<summary><strong>Zed</strong></summary>
+
+**TypeScript 5 and 6 · Plugin**
+
+Check the [language server](https://zed.dev/docs/languages/typescript) for your file type. Zed defaults to `vtsls`. Use the plugin if the server loads local `tsserver` plugins.
+
+**TypeScript 7 · Watcher**
+
+Add this [Zed task](https://zed.dev/docs/tasks) to `.zed/tasks.json` at the app root. Start it manually once per session with **task: spawn** → **Watch safe-router routes**. Zed's `create_worktree` hook only runs when creating a Git worktree.
+
+```json
+[
+  { "label": "Watch safe-router routes", "command": "npm run routes:watch" }
+]
+```
+
+</details>
+
+#### Verify route generation
+
+For Next.js App Router, create an unused `app/routecheck/page.tsx` (or `src/app/routecheck/page.tsx`) and save `export default function RouteCheck() { return null }`. Check that `routes.generated.ts` contains `routecheck` and that typing `routes.` offers `routecheck`. Delete the temporary page and confirm the entry disappears.
 
 ## Configuration
 
-Pass options through the [CLI flags](#cli-options) or a `safe-router` entry under `compilerOptions.plugins`. The editor plugin reads this entry from `tsconfig.json`. To configure the CLI watcher through a file, put the entry in a separate `tsconfig.safe-router.json` that extends the app's `tsconfig.json`, then add `--config tsconfig.safe-router.json` to the task command.
+Use [CLI flags](#cli-options) or configure the `safe-router` entry for your generator.
+
+- **Plugin** — Copy only the `safe-router` object below into `compilerOptions.plugins` in the app's `tsconfig.json`.
+- **Watcher** — Save the full example as `tsconfig.safe-router.json` beside the app's `tsconfig.json`. Pass `--config tsconfig.safe-router.json` to both `generate` and `generate --watch`.
 
 ```jsonc
 {
+  "extends": "./tsconfig.json",
   "compilerOptions": {
-    "plugins": [
-      {
-        "name": "safe-router",
-        "router": "nextjs-app",
-        "srcDir": "src",
-        "routesDir": "src/app",
-        "outputFile": "src/routes.generated.ts"
-      }
-    ]
+    "plugins": [{ "name": "safe-router", "router": "nextjs-app" }]
   }
 }
 ```
@@ -141,7 +247,7 @@ src/
     └── page.tsx
 ```
 
-If both layouts exist or you want to be explicit, set `srcDir` or `routesDir`:
+If both layouts exist or you want to be explicit, set `srcDir` or `routesDir` in the same config file.
 
 ```jsonc
 {
@@ -167,7 +273,7 @@ npx safe-router generate --config tsconfig.json
 npx safe-router generate --watch
 ```
 
-For a Next.js App Router project, run the CLI from the project root. It detects `app` or `src/app` by default. Wire generation into commands that need the generated file:
+For Next.js App Router, the CLI detects `app` or `src/app` by default. These scripts generate routes before each command. If the plugin or watcher is already running, set `dev` to `next dev`.
 
 ```jsonc
 {
@@ -188,11 +294,13 @@ For a Next.js App Router project, run the CLI from the project root. It detects 
 - `--router <name>`, `--src-dir <dir>`, `--routes-dir <dir>`, and `--output-file <path>`: Override the matching `tsconfig` plugin option.
 - `--format biome|prettier|false`: Run the project's local formatter after writing the file.
 
-In monorepos, run the command from each app package or pass that package's config explicitly:
+In a monorepo with `safe-router` installed at the root, pass the app's `tsconfig.json` for the default setup. If you created a [separate config](#configuration), pass its path instead. The CLI resolves `routesDir` and `outputFile` relative to the config directory unless you set `--project-root`.
 
 ```bash
-safe-router generate --config apps/web/tsconfig.json
+npx safe-router generate --watch --config apps/web/tsconfig.json
 ```
+
+The CLI and `safe-router/generate` use the project's TypeScript 5 or 6 compiler API when available. With TypeScript 7.0 they use the bundled `@typescript/typescript6` package for generation. The project's own `tsc` still checks your app.
 
 Programmatic generation is also available:
 
@@ -217,6 +325,8 @@ npx skills add ivanfilhoz/safe-router
 ```
 
 ## Router Examples
+
+Use the matching entry in the [configuration file](#configuration) for your generator.
 
 Next.js App Router:
 
