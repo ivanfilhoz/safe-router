@@ -2,6 +2,7 @@ import mock from 'mock-fs'
 import { exampleFs } from '../mocks/fs'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
+import ts from 'typescript'
 import { compile } from '../service/compile'
 import { createMockProgram } from '../mocks/program'
 
@@ -17,7 +18,7 @@ describe('compile', () => {
 		})
 
 		const program = createMockProgram({})
-		const generated = compile(program, 'nextjs-app', '/app')
+		const generated = compile(ts, program, 'nextjs-app', '/app')
 
 		mock.restore()
 

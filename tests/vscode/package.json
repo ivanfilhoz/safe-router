@@ -1,0 +1,9 @@
+{
+	"name": "safe-router-vscode-tests",
+	"publisher": "safe-router",
+	"version": "0.0.0",
+	"private": true,
+	"engines": {
+		"vscode": "^1.100.0"
+	}
+}

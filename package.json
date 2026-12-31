@@ -1,7 +1,7 @@
 {
 	"name": "safe-router",
 	"description": "⚡️ Type-safe routing for file-based routing frameworks",
-	"version": "0.6.1",
+	"version": "0.7.0",
 	"main": "./dist/service/index.js",
 	"types": "./dist/service/index.d.ts",
 	"bin": {
@@ -34,18 +34,27 @@
 	],
 	"scripts": {
 		"lint": "biome lint",
-		"build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsc",
-		"watch": "tsc --watch",
+		"build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && node node_modules/typescript/bin/tsc",
+		"watch": "node node_modules/typescript/bin/tsc --watch",
 		"test": "jest",
 		"test:e2e": "jest src/tests/e2e.test.ts --runInBand --no-watchman",
+		"test:e2e:vscode": "npm run build && node tests/vscode/run.js",
 		"test:watch": "jest --watch",
 		"coverage": "jest --coverage"
 	},
+	"dependencies": {
+		"@typescript/typescript6": "^6.0.2",
+		"chokidar": "^4.0.3"
+	},
+	"bundleDependencies": [
+		"@typescript/typescript6"
+	],
 	"devDependencies": {
 		"@biomejs/biome": "2.6.8",
 		"@types/jest": "^29.5.13",
 		"@types/mock-fs": "^4.13.4",
 		"@types/node": "^22.7.2",
+		"@vscode/test-electron": "4.0.0",
 		"jest": "^29.7.0",
 		"mock-fs": "^5.2.0",
 		"ts-jest": "^29.2.5",

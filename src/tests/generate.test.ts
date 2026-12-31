@@ -32,6 +32,44 @@ describe('generateRoutes', () => {
 		expect(generated).toContain('"utm-source"?: string[]')
 	})
 
+	test('CLI generates typed routes when TypeScript only exposes its version', () => {
+		const project = createNextAppProject()
+		jest.doMock('typescript', () => ({ version: '7.0.2' }))
+		const log = jest.spyOn(console, 'log').mockImplementation(() => {})
+
+		try {
+			jest.isolateModules(() => {
+				const { runCli }: typeof import('../cli') = require('../cli')
+				expect(runCli(['generate', '--config', project.tsconfigPath])).toBe(0)
+			})
+		} finally {
+			log.mockRestore()
+			jest.dontMock('typescript')
+		}
+
+		const generated = fs.readFileSync(project.outputFilePath, 'utf8')
+		expect(generated).toContain('"products.id": { id: string }')
+		expect(generated).toContain('"utm-source"?: string[]')
+		const config = ts.readConfigFile(project.tsconfigPath, ts.sys.readFile)
+		const parsed = ts.parseJsonConfigFileContent(
+			config.config,
+			ts.sys,
+			project.root,
+		)
+		const program = ts.createProgram(parsed.fileNames, parsed.options)
+		expect(ts.getPreEmitDiagnostics(program)).toEqual([])
+
+		const { outputText } = ts.transpileModule(generated, {
+			compilerOptions: { module: ts.ModuleKind.CommonJS },
+		})
+		const context = { exports: {}, require: () => helpers }
+		runInNewContext(outputText, context)
+		const { routes } = context.exports as {
+			routes: { products: { id: (id: string) => { get: () => string } } }
+		}
+		expect(routes.products.id('123').get()).toBe('/products/123')
+	})
+
 	test('CLI generate writes routes in one shot without tsserver', () => {
 		const project = createNextAppProject()
 		for (const route of [
@@ -148,16 +186,17 @@ const staticParams: RouteParams["O'Brien"] = undefined as never
 		)
 	})
 
-	test('watchRoutes regenerates when routes change', async () => {
+	test('watchRoutes regenerates for new routes and subsequent edits', async () => {
 		const project = createNextAppProject()
 		const settingsDir = path.join(project.root, 'src', 'app', 'settings')
 		fs.mkdirSync(settingsDir, { recursive: true })
+		const pagePath = path.join(settingsDir, 'page.tsx')
 
 		const watcher = watchRoutes({ tsconfigPath: project.tsconfigPath })
 
 		try {
 			fs.writeFileSync(
-				path.join(settingsDir, 'page.tsx'),
+				pagePath,
 				`
 import type { CreateSearchParams } from '@/routes'
 
@@ -178,9 +217,142 @@ export default function Page(_props: Props) {
 					'get: buildRoute<{ view: string }>("/settings")',
 				)
 			})
+
+			const page = fs.readFileSync(pagePath, 'utf8')
+			fs.writeFileSync(pagePath, page.replace('view: string', 'tab: string'))
+			await waitFor(() => {
+				expect(fs.readFileSync(project.outputFilePath, 'utf8')).toContain(
+					'get: buildRoute<{ tab: string }>("/settings")',
+				)
+			})
 		} finally {
 			watcher.close()
 		}
+	})
+
+	describe('watchRoutes reconciliation and output events', () => {
+		const chokidar: typeof import('chokidar') = require('chokidar')
+		let events: InstanceType<typeof chokidar.FSWatcher>
+		let watcher: ReturnType<typeof watchRoutes> | undefined
+
+		beforeEach(() => {
+			events = new chokidar.FSWatcher()
+			jest.spyOn(chokidar, 'watch').mockReturnValue(events)
+			jest.useFakeTimers()
+		})
+
+		afterEach(() => {
+			watcher?.close()
+			watcher = undefined
+			jest.useRealTimers()
+			jest.restoreAllMocks()
+		})
+
+		test('notifies when startup reconciliation restores the initial routes', () => {
+			const project = createNextAppProject()
+			const routePath = path.join(
+				project.root,
+				'src/app/auth/[[...sign-in]]/page.tsx',
+			)
+			const original = fs.readFileSync(routePath, 'utf8')
+			const onGenerated = jest.fn()
+
+			watcher = watchRoutes({ tsconfigPath: project.tsconfigPath, onGenerated })
+			fs.writeFileSync(
+				routePath,
+				original.replace('tab: string', 'view: string'),
+			)
+			events.emit('all', 'change', routePath)
+			jest.runOnlyPendingTimers()
+			expect(onGenerated).toHaveBeenCalledTimes(2)
+			expect(onGenerated.mock.lastCall?.[0].contents).toContain('view: string')
+
+			fs.writeFileSync(routePath, original)
+			events.emit('all', 'change', routePath)
+			events.emit('ready')
+			jest.runOnlyPendingTimers()
+
+			expect(fs.readFileSync(project.outputFilePath, 'utf8')).toBe(
+				watcher.initialResult.contents,
+			)
+			expect(onGenerated).toHaveBeenCalledTimes(3)
+			expect(onGenerated).toHaveBeenLastCalledWith(watcher.initialResult)
+		})
+
+		test.each([false, 'biome'] as const)(
+			'leaves unchanged output untouched during startup reconciliation with format %s',
+			(format) => {
+				const project = createNextAppProject()
+				const onGenerated = jest.fn()
+				const childProcess: typeof import('node:child_process') = require('node:child_process')
+				const formatter = jest
+					.spyOn(childProcess, 'spawnSync')
+					.mockImplementation(() => {
+						fs.appendFileSync(project.outputFilePath, '\n// Formatted\n')
+						return {
+							pid: 0,
+							output: [],
+							stdout: '',
+							stderr: '',
+							signal: null,
+							status: 0,
+						}
+					})
+				watcher = watchRoutes({
+					tsconfigPath: project.tsconfigPath,
+					format,
+					onGenerated,
+				})
+				const timestamp = new Date('2020-01-01T00:00:00Z')
+				fs.utimesSync(project.outputFilePath, timestamp, timestamp)
+
+				events.emit('ready')
+				jest.runOnlyPendingTimers()
+
+				expect(fs.statSync(project.outputFilePath).mtime).toEqual(timestamp)
+				expect(onGenerated).toHaveBeenCalledTimes(1)
+				expect(formatter).toHaveBeenCalledTimes(format ? 1 : 0)
+			},
+		)
+
+		test('ignores writes to a relocated output inside the routes directory', () => {
+			const project = createNextAppProject()
+			const onGenerated = jest.fn()
+			watcher = watchRoutes({ tsconfigPath: project.tsconfigPath, onGenerated })
+			events.emit('ready')
+			jest.runOnlyPendingTimers()
+
+			const config = fs.readFileSync(project.tsconfigPath, 'utf8')
+			fs.writeFileSync(
+				project.tsconfigPath,
+				config.replace(
+					'src/routes.generated.ts',
+					'src/app/routes.generated.ts',
+				),
+			)
+			const route = 'src/app/settings/page.tsx'
+			writeFile(project.root, route, 'export default null')
+			events.emit('all', 'add', path.join(project.root, route))
+			jest.runOnlyPendingTimers()
+
+			const outputFilePath = path.join(
+				project.root,
+				'src/app/routes.generated.ts',
+			)
+			expect(fs.readFileSync(outputFilePath, 'utf8')).toContain('settings: {')
+			expect(onGenerated).toHaveBeenCalledTimes(2)
+
+			events.emit('all', 'change', outputFilePath)
+			jest.runOnlyPendingTimers()
+			expect(onGenerated).toHaveBeenCalledTimes(2)
+
+			const nextRoute = 'src/app/profile/page.tsx'
+			writeFile(project.root, nextRoute, 'export default null')
+			events.emit('all', 'add', path.join(project.root, nextRoute))
+			jest.runOnlyPendingTimers()
+			expect(fs.readFileSync(outputFilePath, 'utf8')).toContain('profile: {')
+			expect(onGenerated).toHaveBeenCalledTimes(3)
+		})
 	})
 
 	function createNextAppProject() {
@@ -221,12 +393,10 @@ export default function Page(_props: Props) {
 			`${JSON.stringify(
 				{
 					compilerOptions: {
-						baseUrl: '.',
 						jsx: 'preserve',
-						module: 'commonjs',
-						moduleResolution: 'node',
+						module: 'nodenext',
 						paths: {
-							'@/*': ['src/*'],
+							'@/*': ['./src/*'],
 							'safe-router/helpers': [helpersPath],
 						},
 						plugins: [

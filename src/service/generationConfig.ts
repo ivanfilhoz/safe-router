@@ -1,18 +1,12 @@
 import * as fs from 'node:fs'
 import * as path from 'node:path'
+import type { SafeRouterPluginConfig } from './pluginConfig'
 import {
 	DEFAULT_ROUTER,
 	type RouterName,
 	getAvailableRouterNames,
 	getRouterAdapter,
 } from './routerRegistry'
-
-export type SafeRouterPluginConfig = {
-	router?: string
-	srcDir?: string
-	routesDir?: string
-	outputFile?: string
-}
 
 export type ResolvedGenerationConfig = {
 	projectRoot: string

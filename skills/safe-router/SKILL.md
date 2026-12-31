@@ -33,14 +33,15 @@ Use the repository's package manager. If it is not clear, infer from lockfiles (
 
 ## Configure safe-router
 
-Install if needed:
+Install safe-router in a project with TypeScript 5.x, 6.x, or 7.0:
 
 ```bash
 npm install safe-router
-npm install --save-dev typescript
 ```
 
-Add one `safe-router` plugin entry to `tsconfig.json`. For Next.js App Router with `src/app`, prefer explicit paths:
+Use `safe-router generate --watch` for automatic generation across supported versions. In VS Code, run it through a task with `runOptions.runOn` set to `folderOpen` in a trusted workspace with automatic tasks enabled. The CLI detects `app` or `src/app` for Next.js App Router by default. Use `--router` to select another adapter.
+
+The `tsserver` plugin is an alternative for editors running TypeScript 5 or 6. Add a `safe-router` entry under `compilerOptions.plugins` to enable it. When using a watcher task, keep that entry out of the editor's `tsconfig.json` to avoid two generators. The CLI accepts the same entry in a separate config file selected with `--config`.
 
 ```jsonc
 {
@@ -65,6 +66,8 @@ Supported router names:
 - `astro`
 - `remix`
 - `react-router`
+
+With TypeScript 7.0, the CLI and programmatic generator load safe-router's bundled compiler API automatically.
 
 ## Generate routes outside the IDE
 
@@ -95,7 +98,7 @@ In monorepos, run from the app package or pass the app config:
 safe-router generate --config apps/web/tsconfig.json
 ```
 
-Use CLI overrides only when the project cannot express the config in `tsconfig.json`:
+Pass CLI options when they are needed for the project:
 
 ```bash
 safe-router generate --router nextjs-app --routes-dir src/app --output-file src/routes.generated.ts

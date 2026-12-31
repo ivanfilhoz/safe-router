@@ -1,11 +1,12 @@
 import * as fs from 'node:fs'
 import * as path from 'node:path'
+import type legacy from '@typescript/typescript6'
 import type ts from 'typescript'
 import { generate } from './generate'
 import { resolveGenerationConfig } from './generationConfig'
 import { throttle } from './throttle'
 
-function init() {
+function init({ typescript }: { typescript: typeof ts }) {
 	function create(info: ts.server.PluginCreateInfo) {
 		const logger = info.project.projectService.logger
 		const rootDir = path.resolve(info.project.getCurrentDirectory())
@@ -38,6 +39,7 @@ function init() {
 		const throttledGenerate = throttle(() => {
 			try {
 				generate(
+					typescript,
 					info,
 					config.router,
 					config.routesDirPath,
@@ -81,4 +83,5 @@ function init() {
 	return { create }
 }
 
-export = init
+// Describe the host API independently of the consuming project's TypeScript package.
+export = init as unknown as legacy.server.PluginModuleFactory

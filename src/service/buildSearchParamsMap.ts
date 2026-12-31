@@ -1,17 +1,30 @@
 import * as path from 'node:path'
-import ts from 'typescript'
+import type ts from 'typescript'
 
-export const buildSearchParamsMap = (program: ts.Program) => {
+export const buildSearchParamsMap = (
+	ts: typeof import('typescript'),
+	program: ts.Program,
+) => {
 	const checker = program.getTypeChecker()
 	const map: SearchParamsMap = {}
-	const sourceFileByPath = createSourceFileMap(program.getSourceFiles())
-	const moduleHost = createModuleResolutionHost(sourceFileByPath)
+	const normalizePath = (fileName: string) =>
+		ts.sys.useCaseSensitiveFileNames ? fileName : fileName.toLowerCase()
+	const sourceFileByPath = createSourceFileMap(
+		program.getSourceFiles(),
+		normalizePath,
+	)
+	const moduleHost = createModuleResolutionHost(
+		ts.sys,
+		sourceFileByPath,
+		normalizePath,
+	)
 
 	const resolveSourceFile = (fromFileName: string, moduleSpecifier: string) => {
 		const relativeSourceFile = resolveRelativeSourceFile(
 			sourceFileByPath,
 			fromFileName,
 			moduleSpecifier,
+			normalizePath,
 		)
 
 		if (relativeSourceFile) return relativeSourceFile
@@ -245,6 +258,30 @@ export const buildSearchParamsMap = (program: ts.Program) => {
 	})
 
 	return map
+
+	function getModuleSpecifierText(moduleSpecifier: ts.Expression | undefined) {
+		if (!moduleSpecifier || !ts.isStringLiteral(moduleSpecifier)) return null
+		return moduleSpecifier.text
+	}
+
+	function isCreateSearchParamsTypeAlias(
+		node: ts.TypeAliasDeclaration,
+		localNames: Set<string>,
+	) {
+		return (
+			ts.isTypeReferenceNode(node.type) &&
+			ts.isIdentifier(node.type.typeName) &&
+			localNames.has(node.type.typeName.text)
+		)
+	}
+
+	function hasExportModifier(node: ts.Node) {
+		if (!ts.canHaveModifiers(node)) return false
+
+		return ts
+			.getModifiers(node)
+			?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword)
+	}
 }
 
 function isCreateSearchParamsModule(moduleSpecifier: string) {
@@ -254,49 +291,29 @@ function isCreateSearchParamsModule(moduleSpecifier: string) {
 	)
 }
 
-function getModuleSpecifierText(moduleSpecifier: ts.Expression | undefined) {
-	if (!moduleSpecifier || !ts.isStringLiteral(moduleSpecifier)) return null
-	return moduleSpecifier.text
-}
-
-function isCreateSearchParamsTypeAlias(
-	node: ts.TypeAliasDeclaration,
-	localNames: Set<string>,
-) {
-	return (
-		ts.isTypeReferenceNode(node.type) &&
-		ts.isIdentifier(node.type.typeName) &&
-		localNames.has(node.type.typeName.text)
-	)
-}
-
-function hasExportModifier(node: ts.Node) {
-	if (!ts.canHaveModifiers(node)) return false
-
-	return ts
-		.getModifiers(node)
-		?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword)
-}
-
 function createModuleResolutionHost(
+	sys: ts.System,
 	sourceFileByPath: Map<string, ts.SourceFile>,
+	normalizePath: (fileName: string) => string,
 ): ts.ModuleResolutionHost {
 	return {
-		directoryExists: ts.sys.directoryExists,
+		directoryExists: sys.directoryExists,
 		fileExists: (fileName) =>
-			sourceFileByPath.has(normalizePath(fileName)) ||
-			ts.sys.fileExists(fileName),
-		getCurrentDirectory: ts.sys.getCurrentDirectory,
-		getDirectories: ts.sys.getDirectories,
+			sourceFileByPath.has(normalizePath(fileName)) || sys.fileExists(fileName),
+		getCurrentDirectory: sys.getCurrentDirectory,
+		getDirectories: sys.getDirectories,
 		readFile: (fileName) =>
 			sourceFileByPath.get(normalizePath(fileName))?.text ??
-			ts.sys.readFile(fileName),
-		realpath: ts.sys.realpath,
-		useCaseSensitiveFileNames: () => ts.sys.useCaseSensitiveFileNames,
+			sys.readFile(fileName),
+		realpath: sys.realpath,
+		useCaseSensitiveFileNames: () => sys.useCaseSensitiveFileNames,
 	}
 }
 
-function createSourceFileMap(sourceFiles: readonly ts.SourceFile[]) {
+function createSourceFileMap(
+	sourceFiles: readonly ts.SourceFile[],
+	normalizePath: (fileName: string) => string,
+) {
 	const sourceFileByPath = new Map<string, ts.SourceFile>()
 
 	for (const sourceFile of sourceFiles) {
@@ -315,6 +332,7 @@ function resolveRelativeSourceFile(
 	sourceFileByPath: Map<string, ts.SourceFile>,
 	fromFileName: string,
 	moduleSpecifier: string,
+	normalizePath: (fileName: string) => string,
 ) {
 	if (!moduleSpecifier.startsWith('.')) return null
 
@@ -342,10 +360,6 @@ function resolveRelativeSourceFile(
 	}
 
 	return null
-}
-
-function normalizePath(fileName: string) {
-	return ts.sys.useCaseSensitiveFileNames ? fileName : fileName.toLowerCase()
 }
 
 function getBaseName(fileName: string) {
