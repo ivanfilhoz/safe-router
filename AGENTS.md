@@ -73,6 +73,7 @@ When changing route semantics, update the relevant adapter and add or adjust tes
 - For router-specific behavior, prefer small fixture-like trees or mocked file systems over broad integration tests.
 - Run at least `npm test` after behavior changes. Run `npm run build` when changing exported types, generated output, or TypeScript plugin code.
 - For CLI generation changes, cover generated TypeScript compilation and runtime URLs in `src/tests/generate.test.ts`. Use benign URL values and ordinary route names in regressions.
+- For automatic generation changes, run `npm run test:e2e:vscode` with Node 24.5+ (use `xvfb-run -a` on headless Linux). The test opens an isolated TypeScript 7 project using the README task. Keep the `folderOpen` trigger under test by letting VS Code start it. Set `VSCODE_EXECUTABLE_PATH` to a local VS Code executable to skip the download.
 - For compiler dependency or packaging changes, install the `npm pack` tarball into a TypeScript 7 project and check `safe-router generate`, `safe-router generate --watch`, and `tsc --noEmit`. Confirm the project's `tsc --version` still reports its own compiler.
 
 ## Dependency And Release Notes
