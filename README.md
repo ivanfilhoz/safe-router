@@ -95,7 +95,10 @@ Choose **one** of the editor setups below, or run `npm run routes:watch` in a te
 
 ##### VS Code
 
-Add this task to `.vscode/tasks.json` in the app folder. In a trusted workspace, run [**Tasks: Manage Automatic Tasks**](https://code.visualstudio.com/docs/debugtest/tasks#_control-automatic-task-execution) → **Allow Automatic Tasks**, then reopen the folder.
+Save this task in `.vscode/tasks.json` at the root of the folder you open in VS Code.
+
+- **App folder open** — Use the task as shown.
+- **Monorepo root open** — Put the task in the repository's root `.vscode/tasks.json`. For an app in `apps/web`, add `"options": { "cwd": "${workspaceFolder}/apps/web" }` to the task.
 
 ```json
 {
@@ -113,7 +116,7 @@ Add this task to `.vscode/tasks.json` in the app folder. In a trusted workspace,
 }
 ```
 
-The task works on its own with the defaults. To reuse your script's options, set `command` to `npm run routes:watch`. If VS Code opens the repository root, add `"options": { "cwd": "${workspaceFolder}/apps/web" }` to the task for that app.
+To reuse your script's options, set `command` to `npm run routes:watch`. In a trusted workspace, run [**Tasks: Manage Automatic Tasks**](https://code.visualstudio.com/docs/debugtest/tasks#_control-automatic-task-execution) → **Allow Automatic Tasks**, then reopen the folder.
 
 ##### WebStorm and IntelliJ IDEA
 
@@ -170,15 +173,7 @@ Use [CLI flags](#cli-options) or configure the `safe-router` entry for your gene
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {
-    "plugins": [
-      {
-        "name": "safe-router",
-        "router": "nextjs-app",
-        "srcDir": "src",
-        "routesDir": "src/app",
-        "outputFile": "src/routes.generated.ts"
-      }
-    ]
+    "plugins": [{ "name": "safe-router", "router": "nextjs-app" }]
   }
 }
 ```
@@ -270,10 +265,10 @@ For Next.js App Router, the CLI detects `app` or `src/app` by default. These scr
 - `--router <name>`, `--src-dir <dir>`, `--routes-dir <dir>`, and `--output-file <path>`: Override the matching `tsconfig` plugin option.
 - `--format biome|prettier|false`: Run the project's local formatter after writing the file.
 
-In a monorepo with `safe-router` installed at the root, pass the app's config explicitly. The CLI resolves `routesDir` and `outputFile` relative to the config directory unless you set `--project-root`.
+In a monorepo with `safe-router` installed at the root, pass the app's `tsconfig.json` for the default setup. If you created a [separate config](#configuration), pass its path instead. The CLI resolves `routesDir` and `outputFile` relative to the config directory unless you set `--project-root`.
 
 ```bash
-npx safe-router generate --watch --config apps/web/tsconfig.safe-router.json
+npx safe-router generate --watch --config apps/web/tsconfig.json
 ```
 
 The CLI and `safe-router/generate` use the project's TypeScript 5 or 6 compiler API when available. With TypeScript 7.0 they use the bundled `@typescript/typescript6` package for generation. The project's own `tsc` still checks your app.
