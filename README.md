@@ -191,8 +191,6 @@ Add this [Zed task](https://zed.dev/docs/tasks) to `.zed/tasks.json` at the app 
 
 For Next.js App Router, create an unused `app/routecheck/page.tsx` (or `src/app/routecheck/page.tsx`) and save `export default function RouteCheck() { return null }`. Check that `routes.generated.ts` contains `routecheck` and that typing `routes.` offers `routecheck`. Delete the temporary page and confirm the entry disappears.
 
-If rapid edits leave stale routes with the TS 5/6 plugin, restart the TypeScript language service or run `npx safe-router generate --config tsconfig.json` once from the app directory after editing.
-
 ## Configuration
 
 Use [CLI flags](#cli-options) or configure the `safe-router` entry for your generator.
