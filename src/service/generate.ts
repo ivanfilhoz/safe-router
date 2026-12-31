@@ -14,6 +14,9 @@ export function generate(
 	routesFilePath: string,
 	retryCount = 0,
 ) {
+	// A trailing generation or readiness retry can outlive the project.
+	if (info.project.isClosed()) return
+
 	const logger = info.project.projectService.logger
 	let program = info.languageService.getProgram()
 	logger.info('safe-router: getting TypeScript program')

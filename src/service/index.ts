@@ -53,10 +53,19 @@ function init({ typescript }: { typescript: typeof ts }) {
 		// Generate the initial routes file on startup
 		throttledGenerate()
 
+		const normalizeWatchPath = (filePath: string) => {
+			const resolved = path.resolve(config.routesDirPath, filePath)
+			return info.serverHost.useCaseSensitiveFileNames
+				? resolved
+				: resolved.toLowerCase()
+		}
+		const outputPath = normalizeWatchPath(config.outputFilePath)
+
 		// Use TypeScript's built-in directory watcher
 		const directoryWatcher = info.serverHost.watchDirectory(
 			config.routesDirPath,
 			(filePath) => {
+				if (normalizeWatchPath(filePath) === outputPath) return
 				logger.info(`safe-router: detected change in ${filePath}`)
 				throttledGenerate()
 			},
@@ -64,7 +73,7 @@ function init({ typescript }: { typescript: typeof ts }) {
 		)
 
 		const cleanup = () => {
-			logger.info('safe-router: shutting down and cleaning up...')
+			throttledGenerate.cancel()
 			directoryWatcher.close()
 		}
 
