@@ -68,14 +68,7 @@ Add `safe-router` to [`compilerOptions.plugins`](https://www.typescriptlang.org/
 }
 ```
 
-Open a TypeScript file in the app to load the project.
-
-- **VS Code** — If the native server is active, disable it for this workspace. Run **TypeScript: Select TypeScript Version** → **Use Workspace Version** with TS 5 or 6 installed. For a separate install, point [`js/ts.tsdk.path`](https://code.visualstudio.com/docs/typescript/typescript-transpiling#_using-the-workspace-version-of-typescript) at its `lib` directory first.
-- **WebStorm** — Under [Settings → Languages & Frameworks → TypeScript](https://www.jetbrains.com/help/webstorm/typescript-support.html), enable **TypeScript Language Service** and select the TS 5 or 6 package.
-- **Neovim** — [`ts_ls`](https://github.com/neovim/nvim-lspconfig/blob/master/lsp/ts_ls.lua) wraps `tsserver` through `typescript-language-server`. For a separate TS 5 or 6 install, set [`init_options.tsserver.path`](https://github.com/typescript-language-server/typescript-language-server/blob/master/docs/configuration.md#tsserver-options) to its `lib/tsserver.js`.
-- **Zed** — Check the [language server](https://zed.dev/docs/languages/typescript) for your file type. Zed defaults to `vtsls`.
-
-[Verify generation](#verify-route-generation). If your editor skips the plugin, use the watcher below.
+Open a TypeScript file in the app to load the project. [Verify generation](#verify-route-generation). If your editor skips the plugin, use the watcher below.
 
 #### TypeScript 7
 
@@ -93,7 +86,16 @@ Add this script to the app's `package.json`. For other routers, append a flag su
 
 Choose **one** of the editor setups below, or run `npm run routes:watch` in a terminal alongside your dev server. Stop the terminal watcher with Ctrl+C. In a monorepo, run one watcher from each app's directory.
 
-##### VS Code
+#### Editor setup
+
+<details>
+<summary><strong>VS Code</strong></summary>
+
+**TypeScript 5 and 6 · Plugin**
+
+If the native server is active, disable it for this workspace. Run **TypeScript: Select TypeScript Version** → **Use Workspace Version** with TS 5 or 6 installed. For a separate install, point [`js/ts.tsdk.path`](https://code.visualstudio.com/docs/typescript/typescript-transpiling#_using-the-workspace-version-of-typescript) at its `lib` directory first.
+
+**TypeScript 7 · Watcher**
 
 Save this task in `.vscode/tasks.json` at the root of the folder you open in VS Code.
 
@@ -118,14 +120,32 @@ Save this task in `.vscode/tasks.json` at the root of the folder you open in VS 
 
 To reuse your script's options, set `command` to `npm run routes:watch`. In a trusted workspace, run [**Tasks: Manage Automatic Tasks**](https://code.visualstudio.com/docs/debugtest/tasks#_control-automatic-task-execution) → **Allow Automatic Tasks**, then reopen the folder.
 
-##### WebStorm and IntelliJ IDEA
+</details>
+
+<details>
+<summary><strong>JetBrains (WebStorm and IntelliJ IDEA)</strong></summary>
+
+**TypeScript 5 and 6 · Plugin**
+
+In [WebStorm](https://www.jetbrains.com/help/webstorm/typescript-support.html) or [IntelliJ IDEA](https://www.jetbrains.com/help/idea/typescript-support.html), open **Settings → Languages & Frameworks → TypeScript**. Enable **TypeScript Language Service** and select the TS 5 or 6 package.
+
+**TypeScript 7 · Watcher**
 
 1. Create an [npm run configuration](https://www.jetbrains.com/help/webstorm/run-debug-configuration-npm.html) with the app's `package.json`, command `run-script` and script `routes:watch`.
 2. Add it under **Settings → Tools → Startup Tasks** in [WebStorm](https://www.jetbrains.com/help/webstorm/settings-tools-startup-tasks.html) or [IntelliJ IDEA](https://www.jetbrains.com/help/idea/settings-tools-startup-tasks.html) with npm support. It starts when the project opens.
 
 To start the watcher only with your dev server, run both configurations in parallel using **Compound** and skip the startup task.
 
-##### Neovim
+</details>
+
+<details>
+<summary><strong>Neovim</strong></summary>
+
+**TypeScript 5 and 6 · Plugin**
+
+[`ts_ls`](https://github.com/neovim/nvim-lspconfig/blob/master/lsp/ts_ls.lua) wraps `tsserver` through `typescript-language-server`. For a separate TS 5 or 6 install, set [`init_options.tsserver.path`](https://github.com/typescript-language-server/typescript-language-server/blob/master/docs/configuration.md#tsserver-options) to its `lib/tsserver.js`.
+
+**TypeScript 7 · Watcher**
 
 With `nvim-lspconfig`, [`tsc`](https://github.com/neovim/nvim-lspconfig/blob/master/lsp/tsc.lua) runs the native TS 7 server. The watcher runs separately.
 
@@ -146,7 +166,16 @@ vim.g.safe_router_job = vim.fn.jobstart({ 'npm', 'run', 'routes:watch' }, {
 
 Review the file and the npm script before trusting them. Open `.nvim.lua`, run `:trust`, then restart Neovim in the app directory. The [job](https://neovim.io/doc/user/vimfn/#jobstart-options) starts once per session and stops on exit. If you open the same app in multiple sessions, use one shared terminal watcher instead.
 
-##### Zed
+</details>
+
+<details>
+<summary><strong>Zed</strong></summary>
+
+**TypeScript 5 and 6 · Plugin**
+
+Check the [language server](https://zed.dev/docs/languages/typescript) for your file type. Zed defaults to `vtsls`. Use the plugin if the server loads local `tsserver` plugins.
+
+**TypeScript 7 · Watcher**
 
 Add this [Zed task](https://zed.dev/docs/tasks) to `.zed/tasks.json` at the app root. Start it manually once per session with **task: spawn** → **Watch safe-router routes**. Zed's `create_worktree` hook only runs when creating a Git worktree.
 
@@ -155,6 +184,8 @@ Add this [Zed task](https://zed.dev/docs/tasks) to `.zed/tasks.json` at the app 
   { "label": "Watch safe-router routes", "command": "npm run routes:watch" }
 ]
 ```
+
+</details>
 
 #### Verify route generation
 
