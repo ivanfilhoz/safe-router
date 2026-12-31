@@ -9,7 +9,6 @@ describe('editor plugin directory watcher', () => {
 	let page: string
 	let output: string
 	let change: ts.DirectoryWatcherCallback
-	let shutdown: () => void
 	const close = jest.fn()
 	const log = jest.fn()
 	const isClosed = jest.fn()
@@ -27,7 +26,9 @@ describe('editor plugin directory watcher', () => {
 		getProgram.mockReturnValue(
 			ts.createProgram([home], { noLib: true, types: [] }),
 		)
+	})
 
+	function startPlugin(useCaseSensitiveFileNames = true) {
 		// Capture the plugin's exit handler without installing process listeners.
 		const on = jest.spyOn(process, 'on').mockReturnValue(process)
 		init({ typescript: ts }).create({
@@ -39,7 +40,7 @@ describe('editor plugin directory watcher', () => {
 			},
 			languageService: { getProgram },
 			serverHost: {
-				useCaseSensitiveFileNames: false,
+				useCaseSensitiveFileNames,
 				watchDirectory: (
 					_dir: string,
 					callback: ts.DirectoryWatcherCallback,
@@ -51,8 +52,8 @@ describe('editor plugin directory watcher', () => {
 		} as unknown as ts.server.PluginCreateInfo)
 		const exit = on.mock.calls.find(([event]) => event === 'exit')
 		if (!exit) throw new Error('Missing exit handler')
-		shutdown = () => exit[1](0)
-	})
+		return () => exit[1](0)
+	}
 
 	afterEach(() => {
 		jest.useRealTimers()
@@ -62,6 +63,7 @@ describe('editor plugin directory watcher', () => {
 	})
 
 	test('removes a page deleted 100ms after creation in one trailing generation', () => {
+		startPlugin()
 		const initial = generated()
 		expect(initial).toContain('"/"')
 		jest.advanceTimersByTime(300)
@@ -83,6 +85,7 @@ describe('editor plugin directory watcher', () => {
 	})
 
 	test('keeps changes during startup and successive throttle windows', () => {
+		startPlugin()
 		fs.writeFileSync(page, 'export default null')
 		change(page)
 		expect(getProgram).toHaveBeenCalledTimes(1)
@@ -97,15 +100,22 @@ describe('editor plugin directory watcher', () => {
 		expect(getProgram).toHaveBeenCalledTimes(3)
 	})
 
-	test('ignores the generated file inside the watched directory', () => {
-		change(output)
-		jest.advanceTimersByTime(600)
-		change(output.toUpperCase())
-		jest.advanceTimersByTime(600)
-		expect(getProgram).toHaveBeenCalledTimes(1)
-	})
+	test.each([true, false])(
+		'ignores only the generated file with useCaseSensitiveFileNames=%s',
+		(caseSensitive) => {
+			startPlugin(caseSensitive)
+			change(output)
+			jest.advanceTimersByTime(600)
+			expect(getProgram).toHaveBeenCalledTimes(1)
+
+			change(path.join(root, 'app/Routes.generated.ts'))
+			jest.advanceTimersByTime(600)
+			expect(getProgram).toHaveBeenCalledTimes(caseSensitive ? 2 : 1)
+		},
+	)
 
 	test('skips pending generation when tsserver has closed the project', () => {
+		startPlugin()
 		change(page)
 		isClosed.mockReturnValue(true)
 		jest.advanceTimersByTime(300)
@@ -113,6 +123,7 @@ describe('editor plugin directory watcher', () => {
 	})
 
 	test('cancels pending work without logging after tsserver closes its log', () => {
+		const shutdown = startPlugin()
 		change(page)
 		log.mockImplementation(() => {
 			throw new Error('Log is closed')
